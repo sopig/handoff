@@ -22,10 +22,13 @@ classifiers = [
 ]
 
 [project.scripts]
-handoff = "handoff:main"
+handoff = "handoff.cli:main"
 
 [project.urls]
 Homepage = "https://github.com/sopig/handoff"
 
-[tool.setuptools]
-py-modules = ["handoff"]
+[tool.setuptools.packages.find]
+include = ["handoff*"]
+
+[tool.setuptools.package-data]
+handoff = ["py.typed"]

@@ -1,7 +1,31 @@
 # Design
 
-One file, standard library only, no daemon and no index. Each command reads the
-stores that the agents already keep and writes only when asked.
+Standard library only, no daemon and no index. Each command reads the stores
+that the agents already keep and writes only when asked.
+
+## Layout
+
+```
+handoff/
+  cli.py          argparse surface, one function per verb
+  model.py        normalized session shape, time/text helpers, view window (`trim`)
+  paths.py        where things live: ~/.handoff, ~/.codex, opencode.db
+  stores.py       discovery, id resolution, `agent[:ref]` lookup
+  search.py       ripgrep + SQLite scan, snippet extraction, stats
+  artifacts.py    transfer, export, archive, delete, resume
+  tui.py          curses panel (state machine + renderer)
+  readers/        one adapter per agent: GLOB, peek, session_id, read, resume
+  writers/        one module per target format: opencode, claude, codex, markdown
+```
+
+Dependencies point one way: `cli` -> everything, `artifacts`/`tui` -> readers +
+writers, `stores` -> readers, `readers` -> `model`/`paths`, `writers` ->
+`model`/`paths`. `readers` never imports `stores`, which keeps discovery and
+parsing independent.
+
+Every adapter implements the same protocol, documented in
+`handoff/readers/__init__.py`; adding an agent means adding one module and one
+registry entry.
 
 ## Data model
 
@@ -148,8 +172,13 @@ Deletion inside the TUI requires typing `y`, and archives first. Resume calls
 
 ## Testing
 
-`tests/test_handoff.py` runs headless with `unittest`: redaction, snippet
-extraction, id resolution, Markdown budgeting, Codex record order, and the TUI
-selection logic. The interactive layer is smoke-tested separately by driving
-`handoff tui` through a pseudo-terminal and asserting exit status and absence of
-tracebacks.
+`tests/` mirrors the package with `unittest` modules: `test_model.py`,
+`test_redact.py`, `test_readers.py`, `test_search.py`, `test_writers.py`,
+`test_tui.py`. They cover the normalized shape, credential patterns, adapter
+ids and resume commands, snippet extraction, Markdown budgeting, the record
+order each writer must emit, and the TUI selection logic. 52 tests, no fixtures
+outside `tests/fixtures/`.
+
+The interactive layer is smoke-tested separately by driving `handoff tui`
+through a pseudo-terminal: navigation, filter, search, viewer, archive, and the
+delete confirmation, asserting exit status and absence of tracebacks.

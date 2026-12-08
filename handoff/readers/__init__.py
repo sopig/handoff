@@ -1,0 +1,43 @@
+"""Session store adapters.
+
+Each adapter module exposes:
+
+    NAME             the value used on the command line
+    GLOB             path glob for file stores, None for database stores
+    PATH_MARKER      substring that identifies the store in an absolute path
+    RESUME_TEMPLATE  resume command template, or None when none exists
+    RESUME_REF       "path" or "id" — what the template's {ref} means
+    session_id(path) stable id accepted by the agent's own resume command
+    peek(path)       (cwd, title) from a bounded prefix of the store
+    read(ref)        normalized session dict, or None
+"""
+
+from . import claude, codex, gemini, magent, opencode
+
+AGENTS = ("claude", "codex", "opencode", "gemini", "magent")
+
+ADAPTERS = {
+    "claude": claude,
+    "codex": codex,
+    "opencode": opencode,
+    "gemini": gemini,
+    "magent": magent,
+}
+
+FILE_ADAPTERS = tuple(name for name in AGENTS if ADAPTERS[name].GLOB)
+
+
+def read_session(agent, ref):
+    """Read one session. `ref` is a transcript path for file stores, an id otherwise."""
+    return ADAPTERS[agent].read(ref)
+
+
+def resume_command(agent, session_id, path=None):
+    """The agent's own resume command for a session, or None."""
+    adapter = ADAPTERS[agent]
+    if not adapter.RESUME_TEMPLATE:
+        return None
+    ref = path if adapter.RESUME_REF == "path" else session_id
+    if ref is None:
+        return None
+    return adapter.RESUME_TEMPLATE.format(ref=ref)

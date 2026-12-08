@@ -1,22 +1,28 @@
 PY ?= python3
-PREFIX ?= $(HOME)/.local
+UV ?= uv
 SKILLS ?= $(HOME)/.agents/skills
 
-.PHONY: test lint install install-skill check
+.PHONY: test lint check install install-skill dev clean
 
 test:
 	$(PY) -m unittest discover -s tests -v
 
 lint:
-	$(PY) -m py_compile handoff.py
-	$(PY) -m compileall -q tests
+	$(PY) -m compileall -q handoff tests
+	$(PY) -c "import handoff, handoff.cli, handoff.tui"
 
 check: lint test
 
 install:
-	install -d $(PREFIX)/bin
-	install -m 755 handoff.py $(PREFIX)/bin/handoff
+	$(UV) tool install --force .
+
+dev:
+	$(PY) -m handoff
 
 install-skill:
 	install -d $(SKILLS)/handoff
 	install -m 644 skills/handoff/SKILL.md $(SKILLS)/handoff/SKILL.md
+
+clean:
+	find . -name __pycache__ -type d -prune -exec rm -rf {} +
+	rm -rf build dist *.egg-info

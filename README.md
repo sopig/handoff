@@ -33,11 +33,18 @@ There are three transfer tiers, and which one you get depends on the target:
 
 ## Install
 
-Requires Python 3.9+. Standard library only.
+Requires Python 3.9+. Standard library only, no runtime dependencies.
 
 ```console
-$ uv tool install git+https://github.com/sopig/handoff   # or pipx install ...
-$ make install                                          # copy to ~/.local/bin
+$ uv tool install git+https://github.com/sopig/handoff   # or from a checkout: make install
+```
+
+Layout and responsibilities: [`docs/DESIGN.md`](docs/DESIGN.md). For development:
+
+```console
+$ make check     # compile + import smoke + 52 tests
+$ make dev       # run from the checkout instead of the installed copy
+$ python -m handoff
 ```
 
 ## Commands

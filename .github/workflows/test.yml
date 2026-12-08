@@ -16,8 +16,9 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: ${{ matrix.python-version }}
+      - run: python -m compileall -q handoff tests
       - run: python -m unittest discover -s tests -v
-      - run: python -m py_compile handoff.py
+      - run: python -c "import handoff, handoff.cli, handoff.tui"
 
   # Python 3.9 is claimed in pyproject; ubuntu-latest (26.04) no longer ships it.
   py39:
