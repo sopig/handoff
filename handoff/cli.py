@@ -66,7 +66,17 @@ def main() -> None:
             help="keep thinking traces (dropped by default)",
         )
         p.add_argument(
-            "--with-tool-results", action="store_true", help="carry tool output/error text"
+            "--with-tool-results",
+            dest="with_tool_results",
+            action="store_true",
+            default=None,
+            help="carry tool output/error text",
+        )
+        p.add_argument(
+            "--no-tool-results",
+            dest="with_tool_results",
+            action="store_false",
+            help="drop tool output/error text",
         )
         p.add_argument("--no-redact", action="store_true", help="keep credentials as-is")
 
@@ -82,7 +92,6 @@ def main() -> None:
     sp.add_argument("session")
     common(sp)
     sp.set_defaults(with_tool_results=True)
-    sp.add_argument("--no-tool-results", dest="with_tool_results", action="store_false")
     sp.add_argument("--json", action="store_true")
     sp.add_argument("--max-chars", type=int, default=0)
     sp.add_argument("--max-messages", type=int, default=0)

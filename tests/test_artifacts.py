@@ -49,7 +49,7 @@ def transfer_args(**overrides):
         "import_now": False,
         "max_messages": 0,
         "max_chars": 120000,
-        "with_tool_results": False,
+        "with_tool_results": None,
         "with_reasoning": False,
         "compacted_at": None,
         "no_redact": True,
@@ -185,7 +185,21 @@ class TransferTest(ArtifactsTest):
         path = artifacts.transfer(self.data, "magent", transfer_args())
         self.assertTrue(path.endswith(".md"))
         with open(path, encoding="utf-8") as fh:
-            self.assertIn("# Handoff from claude", fh.read())
+            body = fh.read()
+        self.assertIn("# Handoff from claude", body)
+        self.assertIn("## At a glance", body)
+        # A Markdown handoff carries tool output by default: it is the substance.
+        self.assertIn("body", body)
+
+    def test_native_targets_stay_lean_by_default(self):
+        path = artifacts.transfer(self.data, "claude", transfer_args())
+        with open(path, encoding="utf-8") as fh:
+            self.assertNotIn("body", fh.read())
+
+    def test_native_targets_accept_tool_output_on_request(self):
+        path = artifacts.transfer(self.data, "claude", transfer_args(with_tool_results=True))
+        with open(path, encoding="utf-8") as fh:
+            self.assertIn("body", fh.read())
 
     def test_secrets_are_redacted_by_default(self):
         self.data["messages"][0]["text"] = "key sk-proj-abcdefghijklmnopqrstuvwxyz123456"

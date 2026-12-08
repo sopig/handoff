@@ -122,9 +122,19 @@ synthetic user message as the anchor instead of discarding the content.
 
 ### Everything else — Markdown
 
-`gemini` and `magent` have no importer. The writer emits a Markdown handoff with
-a header (agent, session, cwd, model, compaction, failed steps), a size budget
-that keeps the newest messages, and a seed command for the target.
+`gemini` and `magent` have no importer. The writer emits a Markdown handoff: a
+header (agent, session, cwd, model, compaction), an **At a glance** block (turn
+and tool counts, the last request, files touched, recent commands), the failed
+steps, then the transcript under a size budget that keeps the newest messages.
+
+A Markdown handoff carries tool output by default, clipped per tool and counted
+against the budget. For a session that is mostly tool calls, the output is the
+substance; a briefing with the results stripped is unreadable. Native targets
+(Claude, Codex, OpenCode) stay lean and take `--with-tool-results` when the
+receiver needs the raw results.
+
+Messages that render to nothing are skipped, so a transcript with thinking-only
+turns does not produce a wall of empty headings.
 
 ## Discovery
 
@@ -185,12 +195,12 @@ the normalized shape, credential patterns, adapter ids and resume commands,
 discovery and id resolution, snippet extraction, Markdown budgeting, the record
 order each writer must emit, export/archive/delete on a temporary tree,
 OpenCode's SQLite store, Gemini's JSON chats, the magent session directory
-(including its injected-rule records), and the CLI surface. 159 tests, no
-fixtures outside `tests/fixtures/`.
+(including its injected-rule records), the Markdown summary block, and the CLI
+surface. 171 tests, no fixtures outside `tests/fixtures/`.
 
 Gates: `ruff check` and `ruff format --check` (E, F, W, I, B, UP, C4, SIM, RET,
 ARG, RUF), `mypy` with `disallow_untyped_defs`, `check_untyped_defs`,
-`warn_return_any` and `disallow_any_generics`, and coverage with a 72% line
+`warn_return_any` and `disallow_any_generics`, and coverage with a 76% line
 floor measured by the CI job (local runs on a newer interpreter report a little
 higher). `handoff/__main__.py` is omitted: it is a process entry point that only
 `python -m handoff` executes. The floor ratchets up as tests land; lowering it

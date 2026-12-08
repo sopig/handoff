@@ -59,6 +59,11 @@ newest session in the current directory.
 4. Report the next command the tool printed. For `claude` it is a `--resume
    <path> --fork-session`; for `codex` a `codex resume <uuid>`; for `opencode` an
    `opencode -s <id>`; for Markdown targets a seed prompt.
+
+   A Markdown handoff opens with **At a glance** (turn count, tool calls, last
+   request, files touched, recent commands) and carries tool output by default.
+   Pass `--no-tool-results` when the user wants a short brief rather than a
+   working record.
 5. Verify the landing: `handoff list --agent <target> -n 3` should show the new
    session. Do not claim the transfer worked from the tool's exit code alone.
 

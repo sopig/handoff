@@ -32,6 +32,11 @@ class TrimTest(unittest.TestCase):
         self.assertEqual(trim(messages)[0]["reasoning"], "")
         self.assertEqual(trim(messages, with_reasoning=True)[0]["reasoning"], "why")
 
+    def test_reasoning_only_messages_are_dropped_with_the_trace(self):
+        messages = [message("keep", 1), message("", 2, reasoning="thinking only")]
+        self.assertEqual([m["text"] for m in trim(messages)], ["keep"])
+        self.assertEqual(len(trim(messages, with_reasoning=True)), 2)
+
 
 class TextTest(unittest.TestCase):
     def test_clip(self):

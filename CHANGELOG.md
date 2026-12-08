@@ -4,6 +4,19 @@ All notable changes to this project. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the project uses
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Changed
+
+- Markdown handoffs carry tool output by default; `--no-tool-results` keeps the
+  lean form. Native targets still drop output unless `--with-tool-results`.
+- Markdown handoffs open with an **At a glance** block: turn and tool counts,
+  the last request, files touched, recent shell commands.
+- Messages that render to nothing (thinking-only turns) are no longer emitted as
+  empty headings; `trim` drops them when reasoning is stripped.
+- Tool output is clipped per tool (4k) inside a bounded budget; unlimited
+  exports and archives keep it whole.
+
 ## [0.1.0] - 2026-12-08
 
 First release. Local-only; nothing leaves the machine.

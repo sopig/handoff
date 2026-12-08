@@ -218,6 +218,8 @@ def trim(
             Message(role=m["role"], text=m["text"], reasoning="", tools=m["tools"], ts=m["ts"])
             for m in msgs
         ]
+        # A message that only carried a thinking trace has nothing left to transfer.
+        msgs = [m for m in msgs if m["text"] or m["tools"]]
     return msgs
 
 

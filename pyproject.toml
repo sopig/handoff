@@ -75,4 +75,4 @@ omit = ["handoff/__main__.py"]  # process entry point, never exercised by tests
 show_missing = true
 skip_covered = true
 # Measured on the CI quality job (Python 3.12); keep a small margin.
-fail_under = 72
+fail_under = 76

@@ -6,6 +6,7 @@ import unittest
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, ROOT)
 
+from handoff.writers import markdown  # noqa: E402
 from handoff.writers.claude import to_claude_jsonl  # noqa: E402
 from handoff.writers.codex import build_codex_rollout  # noqa: E402
 from handoff.writers.markdown import to_markdown  # noqa: E402
@@ -69,10 +70,96 @@ class MarkdownTest(unittest.TestCase):
         md = to_markdown(self.data, self.data["messages"], 0, "")
         self.assertNotIn("file body", md)
 
+    def test_empty_messages_do_not_get_a_heading(self):
+        messages = [
+            dict(MESSAGES[0]),
+            {"role": "assistant", "text": "", "reasoning": "", "tools": [], "ts": 2000},
+        ]
+        md = to_markdown(session_data(messages), messages, 0, "")
+        self.assertEqual(md.count("### Assistant"), 0)
+
+    def test_summary_block_is_present(self):
+        md = to_markdown(session_data(MESSAGES), MESSAGES, 0, "")
+        self.assertIn("## At a glance", md)
+        self.assertIn("Tool calls: 1", md)
+
+    def test_tool_output_is_clipped_for_bounded_budgets(self):
+        long_output = "x" * 10000
+        messages = [
+            dict(MESSAGES[0]),
+            tool_message("Read", {"file_path": "/a.swift"}, output=long_output),
+        ]
+        bounded = to_markdown(session_data(messages), messages, 120000, "", with_results=True)
+        unlimited = to_markdown(session_data(messages), messages, 0, "", with_results=True)
+        self.assertLess(bounded.count("x"), long_output.count("x"))
+        self.assertIn(long_output, unlimited)
+
     def test_header_states_the_source(self):
         md = to_markdown(self.data, self.data["messages"], 0, "")
         self.assertIn("`/tmp/app`", md)
         self.assertIn("inert history", md)
+
+
+def tool_message(name, payload, output=""):
+    return {
+        "role": "assistant",
+        "text": "",
+        "reasoning": "",
+        "tools": [{"name": name, "input": json.dumps(payload), "output": output, "error": ""}],
+        "ts": 2000,
+    }
+
+
+class SummaryTest(unittest.TestCase):
+    def test_files_touched_reads_paths_and_dedupes(self):
+        messages = [
+            tool_message("Read", {"file_path": "/a.swift"}),
+            tool_message("Edit", {"file_path": "/a.swift", "old_string": "x"}),
+            tool_message("Write", {"path": "/b.swift"}),
+        ]
+        self.assertEqual(markdown.files_touched(messages), ["/a.swift", "/b.swift"])
+
+    def test_files_touched_falls_back_to_regex(self):
+        broken = {
+            "role": "assistant",
+            "text": "",
+            "reasoning": "",
+            "ts": 1,
+            "tools": [
+                {"name": "Read", "input": '{"file_path": "/c.swift"', "output": "", "error": ""}
+            ],
+        }
+        self.assertEqual(markdown.files_touched([broken]), ["/c.swift"])
+
+    def test_files_touched_is_capped(self):
+        messages = [tool_message("Read", {"file_path": f"/f{i}.swift"}) for i in range(20)]
+        self.assertEqual(len(markdown.files_touched(messages)), 15)
+
+    def test_recent_commands_only_counts_shell_tools(self):
+        messages = [
+            tool_message("Bash", {"command": "cargo test"}),
+            tool_message("Read", {"file_path": "/a.swift"}),
+            tool_message("run_terminal_command", {"command": "pytest   -q"}),
+        ]
+        self.assertEqual(markdown.recent_commands(messages), ["cargo test", "pytest -q"])
+
+    def test_recent_commands_keeps_the_last_five(self):
+        messages = [tool_message("Bash", {"command": f"cmd{i}"}) for i in range(8)]
+        self.assertEqual(
+            markdown.recent_commands(messages), ["cmd3", "cmd4", "cmd5", "cmd6", "cmd7"]
+        )
+
+    def test_summary_reports_counts_request_files_and_commands(self):
+        messages = [
+            {"role": "user", "text": "fix the reorder bug", "reasoning": "", "tools": [], "ts": 1},
+            tool_message("Bash", {"command": "swift build"}, output="ok"),
+        ]
+        lines = markdown.summary_lines(session_data(messages), messages)
+        body = "\n".join(lines)
+        self.assertIn("Messages: 2 (1 user, 1 assistant)", body)
+        self.assertIn("Tool calls: 1", body)
+        self.assertIn("Last request: fix the reorder bug", body)
+        self.assertIn("`swift build`", body)
 
 
 class ClaudeWriterTest(unittest.TestCase):

@@ -32,9 +32,13 @@ def transfer(data: Session, target: str, args: argparse.Namespace) -> str:
                 t["input"] = redact(t["input"], stats)
     note = f"{stats['hits']} secret-like value(s) redacted" if stats["hits"] else ""
     stamp = f"{time.strftime('%Y%m%d-%H%M%S')}-{src['agent']}"
+    with_results = args.with_tool_results
+    if with_results is None:
+        # A Markdown handoff is a reading document; tool output is most of its substance.
+        with_results = target not in ("claude", "codex", "opencode")
 
     if target == "opencode":
-        payload = to_opencode(data, args.model, messages, args.with_tool_results)
+        payload = to_opencode(data, args.model, messages, with_results)
         path = args.out or os.path.join(out_dir(), f"{stamp}-to-opencode.json")
         write_private(path, json.dumps(payload, ensure_ascii=False))
         print(f"wrote {path} ({len(payload['messages'])} messages)")
@@ -53,7 +57,7 @@ def transfer(data: Session, target: str, args: argparse.Namespace) -> str:
         return path
 
     if target == "claude":
-        sid, body = to_claude_jsonl(data, messages, args.with_tool_results)
+        sid, body = to_claude_jsonl(data, messages, with_results)
         path = args.out or os.path.join(out_dir(), f"{stamp}-to-claude.jsonl")
         write_private(path, body)
         print(f"wrote {path} (native transcript, {body.count(chr(10))} records)")
@@ -64,7 +68,7 @@ def transfer(data: Session, target: str, args: argparse.Namespace) -> str:
         return path
 
     if target == "codex":
-        sid, path, db = to_codex(data, messages, args.with_tool_results)
+        sid, path, db = to_codex(data, messages, with_results)
         print(f"wrote {path}")
         print(f"      + threads row in {db}")
         if note:
@@ -73,7 +77,7 @@ def transfer(data: Session, target: str, args: argparse.Namespace) -> str:
         print(f"       # undo: codex delete {sid} --force")
         return path
 
-    md = to_markdown(data, messages, args.max_chars, note, args.with_tool_results)
+    md = to_markdown(data, messages, args.max_chars, note, with_results)
     path = args.out or os.path.join(out_dir(), f"{stamp}-to-{target}.md")
     write_private(path, md)
     print(f"wrote {path} ({len(md)} chars)")

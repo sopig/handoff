@@ -46,7 +46,7 @@ Layout and responsibilities: [`docs/DESIGN.md`](docs/DESIGN.md). For development
 ```console
 $ make check     # ruff + mypy + tests + coverage floor
 $ make test      # tests only
-$ make coverage  # coverage report (fails under 72% on lines (CI measurement))
+$ make coverage  # coverage report (fails under 76% on lines (CI measurement))
 $ make hooks     # install the pre-commit hooks once per clone
 $ make dev       # run from the checkout instead of the installed copy
 $ python -m handoff
