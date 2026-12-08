@@ -4,12 +4,14 @@ All notable changes to this project. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the project uses
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [Unreleased]
+## [0.1.1] - 2026-12-08
 
-### Changed
+### Fixed
 
-- Markdown handoffs carry tool output by default; `--no-tool-results` keeps the
-  lean form. Native targets still drop output unless `--with-tool-results`.
+- Markdown handoffs generated from tool-heavy sessions were unusable: empty
+  headings for thinking-only turns, and no tool output at all. They now carry
+  tool output by default; `--no-tool-results` keeps the lean form. Native
+  targets still drop output unless `--with-tool-results`.
 - Markdown handoffs open with an **At a glance** block: turn and tool counts,
   the last request, files touched, recent shell commands.
 - Messages that render to nothing (thinking-only turns) are no longer emitted as
