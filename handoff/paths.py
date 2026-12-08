@@ -34,8 +34,9 @@ def codex_state_db():
             continue
         try:
             con = sqlite3.connect(f"file:{p}?mode=ro", uri=True)
-            has = con.execute("select count(*) from sqlite_master "
-                              "where type='table' and name='threads'").fetchone()[0]
+            has = con.execute(
+                "select count(*) from sqlite_master where type='table' and name='threads'"
+            ).fetchone()[0]
             con.close()
         except sqlite3.Error:
             continue

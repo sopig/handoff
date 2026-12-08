@@ -1,12 +1,27 @@
-import json
 import os
-from ..model import clean, clip, first_user_text, msg, session, text_of, to_ms
+
+from ..model import (
+    clean,
+    clip,
+    first_user_text,
+    load_json,
+    msg,
+    session,
+    text_of,
+    to_ms,
+)
 
 
 def read_gemini(path):
-    d = json.load(open(path, encoding="utf-8"))
-    out = session("gemini", d.get("sessionId") or os.path.basename(path)[:-5], path, "",
-                  created=to_ms(d.get("startTime")), updated=to_ms(d.get("lastUpdated")))
+    d = load_json(path)
+    out = session(
+        "gemini",
+        d.get("sessionId") or os.path.basename(path)[:-5],
+        path,
+        "",
+        created=to_ms(d.get("startTime")),
+        updated=to_ms(d.get("lastUpdated")),
+    )
     for m in d.get("messages") or []:
         role = {"user": "user", "gemini": "assistant", "model": "assistant"}.get(m.get("type"))
         if not role:
@@ -15,7 +30,9 @@ def read_gemini(path):
     if not out["messages"]:
         return None
     out["source"]["title"] = first_user_text(out["messages"])
-    out["source"]["warnings"].append("gemini reader is unverified: no real gemini chat in this store")
+    out["source"]["warnings"].append(
+        "gemini reader is unverified: no real gemini chat in this store"
+    )
     return out
 
 
@@ -32,7 +49,7 @@ def session_id(path):
 
 def peek(path):
     try:
-        d = json.load(open(path, encoding="utf-8"))
+        d = load_json(path)
         for m in d.get("messages") or []:
             if m.get("type") == "user":
                 text = clean(text_of(m.get("content")))

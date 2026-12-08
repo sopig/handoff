@@ -9,8 +9,7 @@ from handoff.model import clean, clip, text_of, trim  # noqa: E402
 
 
 def message(text, ts=1000, reasoning="", tools=None):
-    return {"role": "user", "text": text, "reasoning": reasoning,
-            "tools": tools or [], "ts": ts}
+    return {"role": "user", "text": text, "reasoning": reasoning, "tools": tools or [], "ts": ts}
 
 
 class TrimTest(unittest.TestCase):
@@ -47,8 +46,11 @@ class TextTest(unittest.TestCase):
         self.assertEqual(clean("<rules>rules</rules>"), "")
 
     def test_text_of_handles_blocks(self):
-        blocks = [{"type": "text", "text": "a"}, {"type": "thinking", "thinking": "b"},
-                  {"type": "input_text", "text": "c"}]
+        blocks = [
+            {"type": "text", "text": "a"},
+            {"type": "thinking", "thinking": "b"},
+            {"type": "input_text", "text": "c"},
+        ]
         self.assertEqual(text_of(blocks), "a\nc")
         self.assertEqual(text_of("plain"), "plain")
 

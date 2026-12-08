@@ -16,7 +16,10 @@ class RedactionTest(unittest.TestCase):
             ("AKIAIOSFODNN7EXAMPLE", "AKIA"),
             ("password: hunter2hunter2hunter2", "hunter2"),
             ("Authorization: Bearer abcdefghijklmnopqrstuvwxyz", "abcdefghijklmnopqrstuvwxyz"),
-            ("jwt eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiIxMjM0In0.dozjgNryP4J3jVmNHl0w5N_XgL0n3I9PlFU", "eyJhbGci"),
+            (
+                "jwt eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiIxMjM0In0.dozjgNryP4J3jVmNHl0w5N_XgL0n3I9PlFU",
+                "eyJhbGci",
+            ),
         ]
         for raw, secret in cases:
             stats = {"hits": 0}

@@ -14,18 +14,32 @@ from handoff.writers.opencode import to_opencode  # noqa: E402
 
 def session_data(messages):
     return {
-        "source": {"agent": "claude", "id": "abc", "path": "/tmp/x.jsonl", "cwd": "/tmp/app",
-                   "title": "demo", "model": "m", "created": 1, "updated": 2,
-                   "compacted_at": None,
-                   "failures": [{"name": "Bash", "error": "boom"}], "warnings": []},
+        "source": {
+            "agent": "claude",
+            "id": "abc",
+            "path": "/tmp/x.jsonl",
+            "cwd": "/tmp/app",
+            "title": "demo",
+            "model": "m",
+            "created": 1,
+            "updated": 2,
+            "compacted_at": None,
+            "failures": [{"name": "Bash", "error": "boom"}],
+            "warnings": [],
+        },
         "messages": messages,
     }
 
 
 MESSAGES = [
     {"role": "user", "text": "one", "reasoning": "", "tools": [], "ts": 1000},
-    {"role": "assistant", "text": "two", "reasoning": "think",
-     "tools": [{"name": "Read", "input": "{}", "output": "file body", "error": ""}], "ts": 2000},
+    {
+        "role": "assistant",
+        "text": "two",
+        "reasoning": "think",
+        "tools": [{"name": "Read", "input": "{}", "output": "file body", "error": ""}],
+        "ts": 2000,
+    },
     {"role": "user", "text": "three", "reasoning": "", "tools": [], "ts": 3000},
 ]
 
@@ -63,7 +77,7 @@ class MarkdownTest(unittest.TestCase):
 
 class ClaudeWriterTest(unittest.TestCase):
     def test_records_chain_and_carry_a_new_session_id(self):
-        sid, body = to_claude_jsonl(session_data(MESSAGES), MESSAGES, None)
+        sid, body = to_claude_jsonl(session_data(MESSAGES), MESSAGES)
         records = [json.loads(line) for line in body.splitlines()]
         self.assertTrue(all(r["sessionId"] == sid for r in records))
         for previous, current in zip(records, records[1:]):
@@ -71,9 +85,8 @@ class ClaudeWriterTest(unittest.TestCase):
         self.assertEqual(records[0]["type"], "user")
 
     def test_tool_calls_become_text_so_no_turn_ends_unanswered(self):
-        _, body = to_claude_jsonl(session_data(MESSAGES), MESSAGES, None)
-        blocks = [b for line in body.splitlines()
-                 for b in json.loads(line)["message"]["content"]]
+        _, body = to_claude_jsonl(session_data(MESSAGES), MESSAGES)
+        blocks = [b for line in body.splitlines() for b in json.loads(line)["message"]["content"]]
         self.assertFalse(any(b["type"] == "tool_use" for b in blocks))
 
 
@@ -107,23 +120,42 @@ class CodexWriterTest(unittest.TestCase):
         self.assertEqual(kinds[0], ("session_meta", None))
         self.assertEqual(kinds[1], ("event_msg", "task_started"))
         self.assertEqual(kinds[-1], ("event_msg", "task_complete"))
-        completed = [line for line in lines
-                     if (line["payload"] or {}).get("type") == "item_completed"]
-        self.assertEqual([c["payload"]["item"]["type"] for c in completed],
-                         ["UserMessage", "AgentMessage", "UserMessage"])
+        completed = [
+            line for line in lines if (line["payload"] or {}).get("type") == "item_completed"
+        ]
+        self.assertEqual(
+            [c["payload"]["item"]["type"] for c in completed],
+            ["UserMessage", "AgentMessage", "UserMessage"],
+        )
 
     def test_leading_assistant_gets_a_synthetic_user_turn(self):
-        messages = [{"role": "assistant", "text": "already working", "reasoning": "",
-                     "tools": [], "ts": 1000}]
+        messages = [
+            {
+                "role": "assistant",
+                "text": "already working",
+                "reasoning": "",
+                "tools": [],
+                "ts": 1000,
+            }
+        ]
         lines = build_codex_rollout(self.data, messages, "sid-2", 1796700000)
-        items = [line["payload"]["item"]["type"] for line in lines
-                 if (line["payload"] or {}).get("type") == "item_completed"]
+        items = [
+            line["payload"]["item"]["type"]
+            for line in lines
+            if (line["payload"] or {}).get("type") == "item_completed"
+        ]
         self.assertEqual(items[0], "UserMessage")
 
     def test_tool_output_is_optional(self):
-        messages = [{"role": "user", "text": "go", "reasoning": "",
-                     "tools": [{"name": "Bash", "input": "ls", "output": "file.txt",
-                                "error": ""}], "ts": 1000}]
+        messages = [
+            {
+                "role": "user",
+                "text": "go",
+                "reasoning": "",
+                "tools": [{"name": "Bash", "input": "ls", "output": "file.txt", "error": ""}],
+                "ts": 1000,
+            }
+        ]
         lean = build_codex_rollout(self.data, messages, "sid-3", 1796700000)
         rich = build_codex_rollout(self.data, messages, "sid-4", 1796700000, with_results=True)
         self.assertNotIn("file.txt", json.dumps(lean))

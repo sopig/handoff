@@ -1,8 +1,10 @@
 import argparse
+import contextlib
 import curses
 import os
 import shlex
 import sys
+
 from .artifacts import cmd_archive, cmd_export, cmd_rm
 from .model import clip, fmt_when
 from .readers import resume_command
@@ -17,7 +19,7 @@ class Tui:
         self.rows = rows
         self.by_key = {(r["agent"], r["id"]): r for r in rows}
         self.groups = [("<all>", "All sessions", rows)]
-        buckets = {}
+        buckets: dict[str, list[dict]] = {}
         for r in rows:
             buckets.setdefault(r["cwd"] or "(unknown project)", []).append(r)
         for key, items in sorted(buckets.items(), key=lambda kv: -(kv[1][0]["updated"] or 0)):
@@ -31,16 +33,30 @@ class Tui:
         self.loff = 0
         self.widths = (36, 0)
 
+    def reload(self):
+        """Rebuild the index after a session was removed or added."""
+        self.rows = discover(None, None, True)
+        self.by_key = {(r["agent"], r["id"]): r for r in self.rows}
+        self.groups = [("<all>", "All sessions", self.rows)]
+        buckets: dict[str, list[dict]] = {}
+        for row in self.rows:
+            buckets.setdefault(row["cwd"] or "(unknown project)", []).append(row)
+        for key, items in sorted(buckets.items(), key=lambda kv: -(kv[1][0]["updated"] or 0)):
+            self.groups.append((key, os.path.basename(key.rstrip("/")) or key, items))
+        self.pi = self.si = self.poff = self.soff = 0
+
     # -- data
     def sessions(self):
         items = self.groups[self.pi][2]
         if self.filter:
             words = [w.lower() for w in self.filter.split()]
-            items = [r for r in items
-                     if all(w in (r["title"] + " " + r["id"]).lower() for w in words)]
-        if self.hits is not None:
-            items = [r for r in items if (r["agent"], r["id"]) in self.hits]
-            items.sort(key=lambda r: -self.hits[(r["agent"], r["id"])]["count"])
+            items = [
+                r for r in items if all(w in (r["title"] + " " + r["id"]).lower() for w in words)
+            ]
+        hits = self.hits
+        if hits is not None:
+            items = [r for r in items if (r["agent"], r["id"]) in hits]
+            items.sort(key=lambda r: -hits[(r["agent"], r["id"])]["count"])
         return items
 
     def current(self):
@@ -74,10 +90,14 @@ class Tui:
         if self.pi >= self.poff + gh:
             self.poff = self.pi - gh + 1
         for row, idx in enumerate(range(self.poff, min(len(groups), self.poff + gh))):
-            key, label, items = groups[idx]
+            _key, label, items = groups[idx]
             marker = "* " if idx == self.pi else "  "
-            self.put(1 + row, 0, marker + clip(f"{label}", left - 6).ljust(left - 6)
-                     + f" {len(items):<3}", curses.A_REVERSE if idx == self.pi else 0)
+            self.put(
+                1 + row,
+                0,
+                marker + clip(f"{label}", left - 6).ljust(left - 6) + f" {len(items):<3}",
+                curses.A_REVERSE if idx == self.pi else 0,
+            )
 
         items = self.sessions()
         self.current()
@@ -94,8 +114,9 @@ class Tui:
                 hits = f"{self.hits[(r['agent'], r['id'])]['count']:>4}h "
             line = f"{hits}{fmt_when(r['updated'])}  {r['agent']:<8} {title}"
             self.put(1 + row, left, " " * (w - left - 1))
-            self.put(1 + row, left, clip(line, w - left - 1),
-                     curses.A_REVERSE if idx == self.si else 0)
+            self.put(
+                1 + row, left, clip(line, w - left - 1), curses.A_REVERSE if idx == self.si else 0
+            )
 
         cur = items[self.si] if items else None
         if self.hits is not None and cur is not None:
@@ -119,8 +140,12 @@ class Tui:
         name = self.view_name
         info = f" {name}  {len(body)} lines  line {self.loff + 1}"
         self.put(0, 0, info.ljust(w - 1), curses.A_REVERSE)
-        self.put(h - 1, 0, " j/k scroll  g/G top/bottom  r resume  a archive  e export  q back"
-                 .ljust(w - 1), curses.A_REVERSE)
+        self.put(
+            h - 1,
+            0,
+            " j/k scroll  g/G top/bottom  r resume  a archive  e export  q back".ljust(w - 1),
+            curses.A_REVERSE,
+        )
         self.scr.refresh()
 
     def footer(self):
@@ -129,10 +154,8 @@ class Tui:
         return " j/k move  h/l pane  enter open  / filter  S search  r resume  a archive  e export  d delete  q quit"
 
     def put(self, y, x, text, attr=0):
-        try:
+        with contextlib.suppress(curses.error):
             self.scr.addstr(y, x, text, attr)
-        except curses.error:
-            pass
 
     # -- input
     def prompt(self, label):
@@ -164,7 +187,7 @@ class Tui:
                 continue
             if ch in (ord("q"), 27):
                 return
-            elif ch in (ord("j"), curses.KEY_DOWN):
+            if ch in (ord("j"), curses.KEY_DOWN):
                 self.si += 1
             elif ch in (ord("k"), curses.KEY_UP):
                 self.si -= 1
@@ -213,7 +236,7 @@ class Tui:
         elif ch == ord("g"):
             self.loff = 0
         elif ch == ord("G"):
-            self.loff = 10 ** 9
+            self.loff = 10**9
         elif ch == ord("r"):
             self.exit_to("resume")
             return True
@@ -244,7 +267,7 @@ class Tui:
                 self.lines.append(line)
             else:
                 for i in range(0, len(line), max(20, width - 2)):
-                    self.lines.append(line[i:i + width - 2])
+                    self.lines.append(line[i : i + width - 2])
         self.loff = 0
         self.view_name = f"{r['agent']}:{r['id'][:12]}  {clip(r['title'], 40)}"
         self.mode = "view"
@@ -278,8 +301,14 @@ class Tui:
         except SystemExit as exc:
             self.msg = str(exc)
             return
-        args = argparse.Namespace(force=True, no_archive=False, with_tool_results=True,
-                                  out=None, format="md", redact=False)
+        args = argparse.Namespace(
+            force=True,
+            no_archive=False,
+            with_tool_results=True,
+            out=None,
+            format="md",
+            redact=False,
+        )
         try:
             fn(data, args)
             self.msg = "done"
@@ -300,15 +329,12 @@ class Tui:
             self.msg = "cancelled"
             return
         self._with_session(cmd_rm)
-        self.rows = discover(None, None, True)
-        self.__init__(self.scr, self.rows)
+        self.reload()
 
 
 def tui_main():
     rows = discover(None, None, True)
     if not rows:
         sys.exit("no sessions found")
-    try:
+    with contextlib.suppress(KeyboardInterrupt):
         curses.wrapper(lambda scr: Tui(scr, rows).run())
-    except KeyboardInterrupt:
-        pass

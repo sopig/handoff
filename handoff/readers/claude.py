@@ -1,22 +1,30 @@
 import json
 import os
-from ..model import (clean, clip, first_user_text, head_lines, iso, msg, session,
-                    text_of, to_ms)
+
+from ..model import (
+    clean,
+    clip,
+    first_user_text,
+    head_lines,
+    iso,
+    iter_jsonl,
+    msg,
+    session,
+    text_of,
+    to_ms,
+)
 
 
 def read_claude(path):
-    entries, boundary = [], None
-    for line in open(path, encoding="utf-8", errors="replace"):
-        line = line.strip()
-        if not line:
-            continue
-        try:
-            d = json.loads(line)
-        except json.JSONDecodeError:
-            continue
+    entries: list[dict] = []
+    boundary = None
+    for d in iter_jsonl(path):
         if d.get("type") == "system" and d.get("subtype") == "compact_boundary":
-            boundary = {"index": len(entries), "at": to_ms(d.get("timestamp")),
-                        "meta": d.get("compactMetadata") or {}}
+            boundary = {
+                "index": len(entries),
+                "at": to_ms(d.get("timestamp")),
+                "meta": d.get("compactMetadata") or {},
+            }
             continue
         if d.get("isSidechain") or d.get("isMeta"):
             continue
@@ -24,18 +32,25 @@ def read_claude(path):
             entries.append(d)
     if not entries:
         return None
-    out = session("claude", os.path.basename(path)[:-6], path,
-                  next((e.get("cwd") for e in entries if e.get("cwd")), ""),
-                  model=(entries[-1].get("message") or {}).get("model"))
+    out = session(
+        "claude",
+        os.path.basename(path)[:-6],
+        path,
+        next((e.get("cwd") for e in entries if e.get("cwd")), ""),
+        model=(entries[-1].get("message") or {}).get("model"),
+    )
     if boundary:
         out["source"]["compacted_at"] = boundary["at"]
         out["source"]["warnings"].append(
             f"compacted at {iso(boundary['at'])}: "
-            f"{boundary['meta'].get('preTokens', 0)} → {boundary['meta'].get('postTokens', 0)} tokens")
+            f"{boundary['meta'].get('preTokens', 0)} → {boundary['meta'].get('postTokens', 0)} tokens"
+        )
     names, by_id = {}, {}
     for e in entries:
         content = (e.get("message") or {}).get("content")
-        blocks = [{"type": "text", "text": content}] if isinstance(content, str) else (content or [])
+        blocks = (
+            [{"type": "text", "text": content}] if isinstance(content, str) else (content or [])
+        )
         text, reasoning, tools = [], [], []
         for b in blocks:
             if not isinstance(b, dict):
@@ -47,19 +62,23 @@ def read_claude(path):
                 reasoning.append(b.get("thinking", ""))
             elif kind == "tool_use":
                 names[b.get("id")] = b.get("name", "?")
-                tool = {"name": b.get("name", "?"),
-                        "input": json.dumps(b.get("input", {}), ensure_ascii=False),
-                        "output": "", "error": ""}
+                tool = {
+                    "name": b.get("name", "?"),
+                    "input": json.dumps(b.get("input", {}), ensure_ascii=False),
+                    "output": "",
+                    "error": "",
+                }
                 tools.append(tool)
                 by_id[b.get("id")] = tool
             elif kind == "tool_result":
                 body = text_of(b.get("content")).strip()
-                tool = by_id.get(b.get("tool_use_id"))
-                if tool is not None:
-                    tool["error" if b.get("is_error") else "output"] = body
+                matched = by_id.get(b.get("tool_use_id"))
+                if matched is not None:
+                    matched["error" if b.get("is_error") else "output"] = body
                 if b.get("is_error"):
-                    out["source"]["failures"].append({
-                        "name": names.get(b.get("tool_use_id"), "?"), "error": clip(body, 200)})
+                    out["source"]["failures"].append(
+                        {"name": names.get(b.get("tool_use_id"), "?"), "error": clip(body, 200)}
+                    )
         m = msg(e["type"], "\n".join(text), "\n".join(reasoning), tools, to_ms(e.get("timestamp")))
         if m["text"] or m["reasoning"] or m["tools"]:
             out["messages"].append(m)

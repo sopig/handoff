@@ -4,14 +4,22 @@ SKILLS ?= $(HOME)/.agents/skills
 
 .PHONY: test lint check install install-skill dev clean
 
+RUN ?= $(UV) run --extra dev
+
 test:
 	$(PY) -m unittest discover -s tests -v
 
 lint:
+	$(RUN) ruff check handoff tests
+	$(RUN) ruff format --check handoff tests
+	$(RUN) mypy
 	$(PY) -m compileall -q handoff tests
-	$(PY) -c "import handoff, handoff.cli, handoff.tui"
 
-check: lint test
+coverage:
+	$(RUN) coverage run -m unittest discover -s tests
+	$(RUN) coverage report
+
+check: lint test coverage
 
 install:
 	$(UV) tool install --force .

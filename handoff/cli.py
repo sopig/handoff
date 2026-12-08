@@ -33,33 +33,41 @@ asked for, reasoning is optional, and secrets are redacted before anything is
 written. The receiving agent is told to verify the workspace instead of
 trusting the copy.
 """
+
 import argparse
 import json
 import os
 import sys
 import time
+
 from .artifacts import cmd_archive, cmd_export, cmd_resume, cmd_rm, transfer
 from .model import trim
 from .readers import AGENTS
-from .stores import discover, load
 from .search import cmd_search, cmd_stats
+from .stores import discover, load
 from .tui import tui_main
 from .writers.markdown import to_markdown
 
 
 def main():
-    ap = argparse.ArgumentParser(prog="handoff", description=__doc__,
-                                 formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap = argparse.ArgumentParser(
+        prog="handoff", description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
+    )
     sub = ap.add_subparsers(dest="cmd", required=True)
 
     def common(p):
         p.add_argument("--cwd", default=os.getcwd())
-        p.add_argument("--since-compact", action="store_true",
-                       help="start after the last compaction boundary")
-        p.add_argument("--with-reasoning", action="store_true",
-                       help="keep thinking traces (dropped by default)")
-        p.add_argument("--with-tool-results", action="store_true",
-                       help="carry tool output/error text")
+        p.add_argument(
+            "--since-compact", action="store_true", help="start after the last compaction boundary"
+        )
+        p.add_argument(
+            "--with-reasoning",
+            action="store_true",
+            help="keep thinking traces (dropped by default)",
+        )
+        p.add_argument(
+            "--with-tool-results", action="store_true", help="carry tool output/error text"
+        )
         p.add_argument("--no-redact", action="store_true", help="keep credentials as-is")
 
     lp = sub.add_parser("list")
@@ -104,8 +112,12 @@ def main():
     eg.add_argument("--cwd", default=os.getcwd())
     eg.add_argument("-o", "--out")
     eg.add_argument("--format", choices=("md", "jsonl", "raw"), default="md")
-    eg.add_argument("--lean", dest="with_tool_results", action="store_false",
-                    help="drop tool outputs from the Markdown form")
+    eg.add_argument(
+        "--lean",
+        dest="with_tool_results",
+        action="store_false",
+        help="drop tool outputs from the Markdown form",
+    )
     eg.add_argument("--redact", action="store_true")
     eg.set_defaults(with_tool_results=True)
 
@@ -119,7 +131,7 @@ def main():
     rg.add_argument("--force", action="store_true")
     rg.add_argument("--no-archive", action="store_true")
 
-    tg = sub.add_parser("tui", help="interactive panel: projects, sessions, transcript viewer")
+    sub.add_parser("tui", help="interactive panel: projects, sessions, transcript viewer")
 
     rsg = sub.add_parser("resume", help="launch the agent's own resume command")
     rsg.add_argument("session")
@@ -139,7 +151,9 @@ def main():
         rows = discover(a.agent, a.cwd, a.all)
         if a.query:
             words = [w.lower() for w in a.query.split()]
-            rows = [r for r in rows if all(w in (r["title"] + " " + r["id"]).lower() for w in words)]
+            rows = [
+                r for r in rows if all(w in (r["title"] + " " + r["id"]).lower() for w in words)
+            ]
         rows = rows[: a.n]
         if a.json:
             print(json.dumps(rows, ensure_ascii=False, indent=2))
@@ -149,7 +163,11 @@ def main():
             return
         print(f"{'AGENT':9} {'ID':34} {'UPDATED':16} TITLE")
         for r in rows:
-            when = time.strftime("%m-%d %H:%M", time.localtime(r["updated"] / 1000)) if r["updated"] else "?"
+            when = (
+                time.strftime("%m-%d %H:%M", time.localtime(r["updated"] / 1000))
+                if r["updated"]
+                else "?"
+            )
             print(f"{r['agent']:9} {r['id'][:34]:34} {when:16} {r['title'][:50]}")
         return
 
@@ -168,19 +186,37 @@ def main():
         return
 
     if a.since_compact:
-        a.compacted_at = (data["source"].get("compacted_at") or 0)
+        a.compacted_at = data["source"].get("compacted_at") or 0
         if not a.compacted_at:
-            print("note: no compaction marker in this session; keeping full history", file=sys.stderr)
+            print(
+                "note: no compaction marker in this session; keeping full history", file=sys.stderr
+            )
     else:
         a.compacted_at = None
     if a.cmd == "show":
         if a.json:
-            print(json.dumps(dict(data, messages=trim(
-                data["messages"], a.compacted_at, a.max_messages, a.with_reasoning)),
-                             ensure_ascii=False, indent=2))
+            print(
+                json.dumps(
+                    dict(
+                        data,
+                        messages=trim(
+                            data["messages"], a.compacted_at, a.max_messages, a.with_reasoning
+                        ),
+                    ),
+                    ensure_ascii=False,
+                    indent=2,
+                )
+            )
         else:
-            print(to_markdown(data, trim(
-                data["messages"], a.compacted_at, a.max_messages, a.with_reasoning),
-                a.max_chars or 10 ** 9, "", a.with_tool_results), end="")
+            print(
+                to_markdown(
+                    data,
+                    trim(data["messages"], a.compacted_at, a.max_messages, a.with_reasoning),
+                    a.max_chars or 10**9,
+                    "",
+                    a.with_tool_results,
+                ),
+                end="",
+            )
         return
     transfer(data, a.to, a)

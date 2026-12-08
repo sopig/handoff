@@ -7,14 +7,10 @@ sys.path.insert(0, ROOT)
 
 from handoff.tui import Tui  # noqa: E402
 
-
 ROWS = [
-    {"agent": "claude", "id": "a1", "ref": "/x/a1", "cwd": "/p1", "title": "alpha",
-     "updated": 300},
-    {"agent": "codex", "id": "b2", "ref": "/x/b2", "cwd": "/p2", "title": "beta",
-     "updated": 200},
-    {"agent": "magent", "id": "c3", "ref": "/x/c3", "cwd": "/p1", "title": "gamma",
-     "updated": 100},
+    {"agent": "claude", "id": "a1", "ref": "/x/a1", "cwd": "/p1", "title": "alpha", "updated": 300},
+    {"agent": "codex", "id": "b2", "ref": "/x/b2", "cwd": "/p2", "title": "beta", "updated": 200},
+    {"agent": "magent", "id": "c3", "ref": "/x/c3", "cwd": "/p1", "title": "gamma", "updated": 100},
 ]
 
 
@@ -36,8 +32,10 @@ class TuiSelectionTest(unittest.TestCase):
         self.assertEqual(self.tui.sessions(), [])
 
     def test_hits_filter_and_ranking(self):
-        self.tui.hits = {("claude", "a1"): {"count": 1, "lines": []},
-                         ("magent", "c3"): {"count": 5, "lines": []}}
+        self.tui.hits = {
+            ("claude", "a1"): {"count": 1, "lines": []},
+            ("magent", "c3"): {"count": 5, "lines": []},
+        }
         self.assertEqual([r["id"] for r in self.tui.sessions()], ["c3", "a1"])
 
     def test_current_clamps_the_selection(self):

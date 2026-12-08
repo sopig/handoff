@@ -4,7 +4,6 @@ import re
 import time
 from datetime import datetime
 
-
 PEEK_BYTES = 96 * 1024
 
 
@@ -52,17 +51,30 @@ def clean(text):
 
 
 def msg(role, text="", reasoning="", tools=None, ts=None):
-    return {"role": role, "text": clean(text), "reasoning": (reasoning or "").strip(),
-            "tools": tools or [], "ts": ts}
+    return {
+        "role": role,
+        "text": clean(text),
+        "reasoning": (reasoning or "").strip(),
+        "tools": tools or [],
+        "ts": ts,
+    }
 
 
 def session(agent, sid, path, cwd, **extra):
     return {
-        "source": {"agent": agent, "id": sid, "path": path, "cwd": cwd or ".",
-                   "title": extra.get("title") or "", "model": extra.get("model") or "",
-                   "created": extra.get("created"), "updated": extra.get("updated"),
-                   "compacted_at": extra.get("compacted_at"),
-                   "failures": extra.get("failures") or [], "warnings": extra.get("warnings") or []},
+        "source": {
+            "agent": agent,
+            "id": sid,
+            "path": path,
+            "cwd": cwd or ".",
+            "title": extra.get("title") or "",
+            "model": extra.get("model") or "",
+            "created": extra.get("created"),
+            "updated": extra.get("updated"),
+            "compacted_at": extra.get("compacted_at"),
+            "failures": extra.get("failures") or [],
+            "warnings": extra.get("warnings") or [],
+        },
         "messages": [],
     }
 
@@ -101,8 +113,11 @@ def text_of(content):
     if isinstance(content, str):
         return content
     if isinstance(content, list):
-        return "\n".join(c.get("text", "") for c in content
-                         if isinstance(c, dict) and c.get("type") in ("text", "input_text", "output_text"))
+        return "\n".join(
+            c.get("text", "")
+            for c in content
+            if isinstance(c, dict) and c.get("type") in ("text", "input_text", "output_text")
+        )
     return ""
 
 
@@ -120,3 +135,22 @@ def trim(messages, compacted_at=None, max_messages=0, with_reasoning=False):
     if not with_reasoning:
         msgs = [dict(m, reasoning="") for m in msgs]
     return msgs
+
+
+def load_json(path):
+    """Parse a whole JSON file, tolerating undecodable bytes."""
+    with open(path, encoding="utf-8", errors="replace") as fh:
+        return json.load(fh)
+
+
+def iter_jsonl(path):
+    """Yield parsed JSON records, skipping blank and malformed lines."""
+    with open(path, encoding="utf-8", errors="replace") as fh:
+        for line in fh:
+            line = line.strip()
+            if not line:
+                continue
+            try:
+                yield json.loads(line)
+            except json.JSONDecodeError:
+                continue

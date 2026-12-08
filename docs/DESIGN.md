@@ -173,11 +173,17 @@ Deletion inside the TUI requires typing `y`, and archives first. Resume calls
 ## Testing
 
 `tests/` mirrors the package with `unittest` modules: `test_model.py`,
-`test_redact.py`, `test_readers.py`, `test_search.py`, `test_writers.py`,
-`test_tui.py`. They cover the normalized shape, credential patterns, adapter
-ids and resume commands, snippet extraction, Markdown budgeting, the record
-order each writer must emit, and the TUI selection logic. 52 tests, no fixtures
-outside `tests/fixtures/`.
+`test_redact.py`, `test_readers.py`, `test_stores.py`, `test_search.py`,
+`test_writers.py`, `test_artifacts.py`, `test_cli.py`, `test_tui.py`. They cover
+the normalized shape, credential patterns, adapter ids and resume commands,
+discovery and id resolution, snippet extraction, Markdown budgeting, the record
+order each writer must emit, export/archive/delete on a temporary tree, and the
+CLI and TUI surfaces. 79 tests, no fixtures outside `tests/fixtures/`.
+
+Gates: `ruff check` and `ruff format --check` (E, F, W, I, B, UP, C4, SIM, RET,
+ARG, RUF), `mypy` with `check_untyped_defs`, and coverage with a 48% line floor
+(current: 50%). The floor ratchets up as tests land; lowering it needs a review
+comment, not an edit.
 
 The interactive layer is smoke-tested separately by driving `handoff tui`
 through a pseudo-terminal: navigation, filter, search, viewer, archive, and the

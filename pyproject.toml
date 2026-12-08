@@ -24,6 +24,9 @@ classifiers = [
 [project.scripts]
 handoff = "handoff.cli:main"
 
+[project.optional-dependencies]
+dev = ["ruff>=0.6", "mypy>=1.10", "coverage[toml]>=7.5"]
+
 [project.urls]
 Homepage = "https://github.com/sopig/handoff"
 
@@ -32,3 +35,39 @@ include = ["handoff*"]
 
 [tool.setuptools.package-data]
 handoff = ["py.typed"]
+
+[tool.ruff]
+target-version = "py39"
+line-length = 100
+extend-exclude = [".venv", "build", "dist"]
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "B", "UP", "C4", "SIM", "RET", "ARG", "RUF"]
+ignore = [
+  "E501",   # line length is enforced by the formatter
+  "B008",   # argparse defaults are evaluated once by design
+]
+
+[tool.ruff.lint.isort]
+known-first-party = ["handoff"]
+
+[tool.mypy]
+# mypy dropped 3.9 support; runtime coverage for 3.9 comes from CI's py39 job.
+python_version = "3.10"
+files = ["handoff"]
+check_untyped_defs = true
+warn_unused_ignores = true
+warn_redundant_casts = true
+warn_unreachable = true
+no_implicit_optional = true
+strict_equality = true
+show_error_codes = true
+
+[tool.coverage.run]
+source = ["handoff"]
+branch = true
+
+[tool.coverage.report]
+show_missing = true
+skip_covered = true
+fail_under = 48

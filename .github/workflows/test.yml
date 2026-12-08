@@ -20,7 +20,6 @@ jobs:
       - run: python -m unittest discover -s tests -v
       - run: python -c "import handoff, handoff.cli, handoff.tui"
 
-  # Python 3.9 is claimed in pyproject; ubuntu-latest (26.04) no longer ships it.
   py39:
     runs-on: ubuntu-22.04
     steps:
@@ -29,3 +28,22 @@ jobs:
         with:
           python-version: "3.9"
       - run: python -m unittest discover -s tests -v
+
+  quality:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: python -m pip install -e ".[dev]"
+      - name: ruff
+        run: |
+          ruff check handoff tests
+          ruff format --check handoff tests
+      - name: mypy
+        run: mypy
+      - name: coverage
+        run: |
+          coverage run -m unittest discover -s tests
+          coverage report

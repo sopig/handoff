@@ -7,6 +7,7 @@ import shutil
 import subprocess
 import sys
 import time
+
 from .model import iso, trim
 from .paths import out_dir, write_private
 from .readers import resume_command
@@ -20,8 +21,7 @@ from .writers.opencode import to_opencode
 def transfer(data, target, args):
     src = data["source"]
     stats = {"hits": 0}
-    messages = trim(data["messages"], args.compacted_at, args.max_messages,
-                    args.with_reasoning)
+    messages = trim(data["messages"], args.compacted_at, args.max_messages, args.with_reasoning)
     if not args.no_redact:
         for m in messages:
             m["text"] = redact(m["text"], stats)
@@ -51,7 +51,7 @@ def transfer(data, target, args):
         return path
 
     if target == "claude":
-        sid, body = to_claude_jsonl(data, messages, args.model, args.with_tool_results)
+        sid, body = to_claude_jsonl(data, messages, args.with_tool_results)
         path = args.out or os.path.join(out_dir(), f"{stamp}-to-claude.jsonl")
         write_private(path, body)
         print(f"wrote {path} (native transcript, {body.count(chr(10))} records)")
@@ -75,8 +75,10 @@ def transfer(data, target, args):
     path = args.out or os.path.join(out_dir(), f"{stamp}-to-{target}.md")
     write_private(path, md)
     print(f"wrote {path} ({len(md)} chars)")
-    print(f"\nnext:  {target} \"Read {path}. It is a handoff from a {src['agent']} session. "
-          "Verify repo state, then continue the work.\"")
+    print(
+        f'\nnext:  {target} "Read {path}. It is a handoff from a {src["agent"]} session. '
+        'Verify repo state, then continue the work."'
+    )
     return path
 
 
@@ -94,15 +96,22 @@ def cmd_export(data, a):
         if stats["hits"]:
             print(f"redacted {stats['hits']} secret-like value(s)", file=sys.stderr)
     if a.format == "jsonl":
-        body = "\n".join(json.dumps({"agent": src["agent"], "session": src["id"], **m},
-                                    ensure_ascii=False) for m in msgs) + "\n"
+        body = (
+            "\n".join(
+                json.dumps({"agent": src["agent"], "session": src["id"], **m}, ensure_ascii=False)
+                for m in msgs
+            )
+            + "\n"
+        )
         ext = "jsonl"
     elif a.format == "raw":
         if src["agent"] == "opencode":
-            body = subprocess.run(["opencode", "export", src["id"]],
-                                  capture_output=True, text=True).stdout
+            body = subprocess.run(
+                ["opencode", "export", src["id"]], capture_output=True, text=True
+            ).stdout
         else:
-            body = open(src["path"], encoding="utf-8", errors="replace").read()
+            with open(src["path"], encoding="utf-8", errors="replace") as fh:
+                body = fh.read()
         ext = "raw"
     else:
         body = to_markdown(data, msgs, 0, "", with_results=a.with_tool_results)
@@ -116,15 +125,16 @@ def cmd_export(data, a):
     return path
 
 
-def cmd_archive(data, a):
+def cmd_archive(data, _args=None):
     src = data["source"]
     dest = os.path.join(out_dir(), "archive", src["agent"], src["id"])
     os.makedirs(dest, exist_ok=True)
     md = to_markdown(data, data["messages"], 0, "", with_results=True)
     write_private(os.path.join(dest, "transcript.md"), md)
     if src["agent"] == "opencode":
-        raw = subprocess.run(["opencode", "export", src["id"]],
-                             capture_output=True, text=True).stdout
+        raw = subprocess.run(
+            ["opencode", "export", src["id"]], capture_output=True, text=True
+        ).stdout
         raw_path = os.path.join(dest, "raw.json")
         write_private(raw_path, raw)
     else:
@@ -132,23 +142,39 @@ def cmd_archive(data, a):
         raw_path = os.path.join(dest, "raw" + ext)
         shutil.copyfile(src["path"], raw_path)
         os.chmod(raw_path, 0o600)
-    digest = hashlib.sha256(open(raw_path, "rb").read()).hexdigest()
-    manifest = {"agent": src["agent"], "session": src["id"], "cwd": src["cwd"],
-                "title": src["title"], "model": src["model"],
-                "created": src["created"], "updated": src["updated"],
-                "compacted_at": src["compacted_at"], "messages": len(data["messages"]),
-                "failures": src["failures"], "source_path": src["path"],
-                "raw_sha256": digest, "archived_at": iso(int(time.time() * 1000))}
-    write_private(os.path.join(dest, "manifest.json"),
-                  json.dumps(manifest, ensure_ascii=False, indent=2))
+    with open(raw_path, "rb") as fh:
+        digest = hashlib.sha256(fh.read()).hexdigest()
+    manifest = {
+        "agent": src["agent"],
+        "session": src["id"],
+        "cwd": src["cwd"],
+        "title": src["title"],
+        "model": src["model"],
+        "created": src["created"],
+        "updated": src["updated"],
+        "compacted_at": src["compacted_at"],
+        "messages": len(data["messages"]),
+        "failures": src["failures"],
+        "source_path": src["path"],
+        "raw_sha256": digest,
+        "archived_at": iso(int(time.time() * 1000)),
+    }
+    write_private(
+        os.path.join(dest, "manifest.json"), json.dumps(manifest, ensure_ascii=False, indent=2)
+    )
     print(f"archived {src['agent']}:{src['id']} -> {dest} (sha256 {digest[:12]})")
     return dest
 
 
 def cmd_rm(data, a):
     src = data["source"]
-    where = os.path.dirname(src["path"]) if src["agent"] == "magent" else \
-        src["path"] if src["agent"] in ("claude", "gemini") else "native store"
+    where = (
+        os.path.dirname(src["path"])
+        if src["agent"] == "magent"
+        else src["path"]
+        if src["agent"] in ("claude", "gemini")
+        else "native store"
+    )
     print(f"target {src['agent']}:{src['id']}  {where}")
     if not a.force:
         print("refusing without --force")

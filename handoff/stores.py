@@ -45,8 +45,16 @@ def discover(agent=None, cwd=None, everything=False):
             except OSError:
                 continue
             cwd_found, title = adapter.peek(path)
-            rows.append({"agent": name, "id": adapter.session_id(path), "ref": path,
-                         "updated": updated, "title": title, "cwd": cwd_found})
+            rows.append(
+                {
+                    "agent": name,
+                    "id": adapter.session_id(path),
+                    "ref": path,
+                    "updated": updated,
+                    "title": title,
+                    "cwd": cwd_found,
+                }
+            )
     if not everything and cwd:
         rows = [r for r in rows if r["cwd"] and same_cwd(r["cwd"], cwd)]
     return sorted(rows, key=lambda r: r["updated"] or 0, reverse=True)
@@ -63,15 +71,20 @@ def load(spec, cwd):
     if os.path.exists(expanded) and adapter.GLOB:
         target = expanded
     else:
-        rows = discover(agent, cwd, everything=False) if ref == "latest" else \
-            [r for r in discover(agent, cwd, everything=True) if r["id"].startswith(ref)]
+        rows = (
+            discover(agent, cwd, everything=False)
+            if ref == "latest"
+            else [r for r in discover(agent, cwd, everything=True) if r["id"].startswith(ref)]
+        )
         if ref == "latest" and not rows:
             rows = discover(agent, cwd, everything=True)
         if not rows:
             sys.exit(f"no {agent} session for {cwd}")
         if ref != "latest" and len(rows) > 1:
-            sys.exit(f"{ref!r} matched {len(rows)} sessions:\n" + "\n".join(
-                f"  {r['agent']}:{r['id']}  {r['title'][:50]}" for r in rows[:10]))
+            sys.exit(
+                f"{ref!r} matched {len(rows)} sessions:\n"
+                + "\n".join(f"  {r['agent']}:{r['id']}  {r['title'][:50]}" for r in rows[:10])
+            )
         target = rows[0]["ref"] if adapter.GLOB else rows[0]["id"]
     data = adapter.read(target)
     if not data or not data["messages"]:
