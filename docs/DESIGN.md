@@ -167,6 +167,12 @@ session list from three inputs: selected project, title filter, search hits.
 Rendering is stateless: every redraw recomputes the window offsets, so scrolling
 cannot drift from the selection.
 
+The panel's decisions live in module-level pure functions — `group_rows`,
+`filter_rows`, `rank_by_hits`, `follow` (scroll window), `wrap_lines` — so the
+selection, scrolling and wrapping logic is tested without a terminal. `draw`
+and `draw_view` are exercised against a fake screen object, which is why the
+interactive module still has meaningful coverage.
+
 Deletion inside the TUI requires typing `y`, and archives first. Resume calls
 `endwin()` and `execvp` so the agent gets the terminal.
 
@@ -178,13 +184,14 @@ Deletion inside the TUI requires typing `y`, and archives first. Resume calls
 the normalized shape, credential patterns, adapter ids and resume commands,
 discovery and id resolution, snippet extraction, Markdown budgeting, the record
 order each writer must emit, export/archive/delete on a temporary tree,
-OpenCode's SQLite store, Gemini's JSON chats, and the CLI surface. 121 tests, no
+OpenCode's SQLite store, Gemini's JSON chats, and the CLI surface. 147 tests, no
 fixtures outside `tests/fixtures/`.
 
 Gates: `ruff check` and `ruff format --check` (E, F, W, I, B, UP, C4, SIM, RET,
-ARG, RUF), `mypy` with `disallow_untyped_defs` and `check_untyped_defs`, and
-coverage with a 64% line floor (current: 66%). The floor ratchets up as tests
-land; lowering it needs a review comment, not an edit.
+ARG, RUF), `mypy` with `disallow_untyped_defs`, `check_untyped_defs`,
+`warn_return_any` and `disallow_any_generics`, and coverage with a 74% line
+floor (current: 76%). The floor ratchets up as tests land; lowering it needs a
+review comment, not an edit.
 
 The IR is typed: `model.Session`, `Message`, `Tool`, `Source`, `Failure` are
 `TypedDict`s, and `Row` describes a discovery listing. Readers return

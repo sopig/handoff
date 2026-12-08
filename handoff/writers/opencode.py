@@ -19,10 +19,10 @@ def to_opencode(
     sid = nid("ses_")
     provider, _, model_id = (model or "anthropic/claude-sonnet-4-5").partition("/")
     cwd = data["source"]["cwd"] or "."
-    out: list[dict] = []
+    out: list[dict[str, Any]] = []
     prev: str | None = None
     for m in messages:
-        parts: list[dict] = []
+        parts: list[dict[str, Any]] = []
         if m["text"]:
             parts.append({"type": "text", "text": m["text"]})
         if m["reasoning"]:
@@ -39,7 +39,7 @@ def to_opencode(
             continue
         ts = m["ts"] or int(time.time() * 1000)
         mid = nid("msg_")
-        info: dict
+        info: dict[str, Any]
         if m["role"] == "user":
             info = {
                 "role": "user",

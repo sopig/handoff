@@ -89,7 +89,7 @@ def load(spec: str, cwd: str) -> Session:
                 + "\n".join(f"  {r['agent']}:{r['id']}  {r['title'][:50]}" for r in rows[:10])
             )
         target = rows[0]["ref"] if adapter.GLOB else rows[0]["id"]
-    data = adapter.read(target)
+    data: Session = adapter.read(target)
     if not data or not data["messages"]:
         sys.exit(f"{agent} session has no readable turns: {target}")
     return data

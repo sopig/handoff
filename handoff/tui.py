@@ -14,17 +14,61 @@ from .stores import discover, load
 from .writers.markdown import to_markdown
 
 
+def group_rows(rows: list[Row]) -> list[tuple[str, str, list[Row]]]:
+    """Group discovery rows by project, newest project first."""
+    groups: list[tuple[str, str, list[Row]]] = [("<all>", "All sessions", rows)]
+    buckets: dict[str, list[Row]] = {}
+    for row in rows:
+        buckets.setdefault(row["cwd"] or "(unknown project)", []).append(row)
+    for key, items in sorted(buckets.items(), key=lambda kv: -(kv[1][0]["updated"] or 0)):
+        groups.append((key, os.path.basename(key.rstrip("/")) or key, items))
+    return groups
+
+
+def filter_rows(rows: list[Row], query: str) -> list[Row]:
+    """Case-insensitive match on title and id; every word must appear."""
+    words = [word.lower() for word in query.split()]
+    if not words:
+        return rows
+    return [r for r in rows if all(w in (r["title"] + " " + r["id"]).lower() for w in words)]
+
+
+def rank_by_hits(rows: list[Row], hits: dict[tuple[str, str], dict[str, Any]]) -> list[Row]:
+    matched = [r for r in rows if (r["agent"], r["id"]) in hits]
+    return sorted(matched, key=lambda r: -hits[(r["agent"], r["id"])]["count"])
+
+
+def follow(offset: int, index: int, capacity: int) -> int:
+    """Smallest offset that keeps `index` visible in a window of `capacity` rows."""
+    if capacity <= 0:
+        return 0
+    if index < offset:
+        return index
+    if index >= offset + capacity:
+        return index - capacity + 1
+    return offset
+
+
+def wrap_lines(text: str, width: int) -> list[str]:
+    """Hard-wrap for the viewer: blank lines stay, long lines split at the width."""
+    limit = max(20, width - 2)
+    lines: list[str] = []
+    for line in text.splitlines():
+        if not line:
+            lines.append("")
+        elif len(line) <= limit:
+            lines.append(line)
+        else:
+            lines.extend(line[i : i + limit] for i in range(0, len(line), limit))
+    return lines
+
+
 class Tui:
     def __init__(self, scr: Any, rows: list[Row]) -> None:
         self.scr = scr
         self.rows = rows
         self.by_key: dict[tuple[str, str], Row] = {(r["agent"], r["id"]): r for r in rows}
-        self.groups: list[tuple[str, str, list[Row]]] = [("<all>", "All sessions", rows)]
-        buckets: dict[str, list[Row]] = {}
-        for r in rows:
-            buckets.setdefault(r["cwd"] or "(unknown project)", []).append(r)
-        for key, items in sorted(buckets.items(), key=lambda kv: -(kv[1][0]["updated"] or 0)):
-            self.groups.append((key, os.path.basename(key.rstrip("/")) or key, items))
+        self.groups: list[tuple[str, str, list[Row]]] = group_rows(rows)
         self.pi = self.si = self.poff = self.soff = 0
         self.msg = ""
         self.filter = ""
@@ -38,26 +82,14 @@ class Tui:
         """Rebuild the index after a session was removed or added."""
         self.rows = discover(None, None, True)
         self.by_key = {(r["agent"], r["id"]): r for r in self.rows}
-        self.groups = [("<all>", "All sessions", self.rows)]
-        buckets: dict[str, list[Row]] = {}
-        for row in self.rows:
-            buckets.setdefault(row["cwd"] or "(unknown project)", []).append(row)
-        for key, items in sorted(buckets.items(), key=lambda kv: -(kv[1][0]["updated"] or 0)):
-            self.groups.append((key, os.path.basename(key.rstrip("/")) or key, items))
+        self.groups = group_rows(self.rows)
         self.pi = self.si = self.poff = self.soff = 0
 
     # -- data
     def sessions(self) -> list[Row]:
-        items = self.groups[self.pi][2]
-        if self.filter:
-            words = [w.lower() for w in self.filter.split()]
-            items = [
-                r for r in items if all(w in (r["title"] + " " + r["id"]).lower() for w in words)
-            ]
-        hits = self.hits
-        if hits is not None:
-            items = [r for r in items if (r["agent"], r["id"]) in hits]
-            items.sort(key=lambda r: -hits[(r["agent"], r["id"])]["count"])
+        items = filter_rows(self.groups[self.pi][2], self.filter)
+        if self.hits is not None:
+            items = rank_by_hits(items, self.hits)
         return items
 
     def current(self) -> Optional[Row]:
@@ -86,10 +118,7 @@ class Tui:
 
         groups = self.groups
         gh = h - 2
-        if self.pi < self.poff:
-            self.poff = self.pi
-        if self.pi >= self.poff + gh:
-            self.poff = self.pi - gh + 1
+        self.poff = follow(self.poff, self.pi, gh)
         for row, idx in enumerate(range(self.poff, min(len(groups), self.poff + gh))):
             _key, label, items = groups[idx]
             marker = "* " if idx == self.pi else "  "
@@ -103,10 +132,7 @@ class Tui:
         items = self.sessions()
         self.current()
         rh = h - 2
-        if self.si < self.soff:
-            self.soff = self.si
-        if self.si >= self.soff + rh:
-            self.soff = self.si - rh + 1
+        self.soff = follow(self.soff, self.si, rh)
         for row, idx in enumerate(range(self.soff, min(len(items), self.soff + rh))):
             r = items[idx]
             title = r["title"] or "(untitled)"
@@ -260,15 +286,7 @@ class Tui:
             return
         text = to_markdown(data, data["messages"], 0, "", with_results=True)
         _, width = self.scr.getmaxyx()
-        self.lines = []
-        for line in text.splitlines():
-            if not line:
-                self.lines.append("")
-            elif len(line) <= width - 2:
-                self.lines.append(line)
-            else:
-                for i in range(0, len(line), max(20, width - 2)):
-                    self.lines.append(line[i : i + width - 2])
+        self.lines = wrap_lines(text, width)
         self.loff = 0
         self.view_name = f"{r['agent']}:{r['id'][:12]}  {clip(r['title'], 40)}"
         self.mode = "view"

@@ -72,7 +72,7 @@ def snippet_of(raw: str) -> Optional[str]:
     if d.get("type") in NON_CONVERSATION:
         return None
     raw_payload = d.get("payload")
-    payload: dict = raw_payload if isinstance(raw_payload, dict) else {}
+    payload: dict[str, Any] = raw_payload if isinstance(raw_payload, dict) else {}
     source = (
         d.get("message")
         or d.get("content")
@@ -93,7 +93,7 @@ def find_hits(
 ) -> dict[tuple[str, str], dict[str, Any]]:
     """{(agent, id): {"count": n, "lines": [...]}} across every store."""
     pattern = "|".join(re.escape(w) for w in words)
-    hits: dict[tuple[str, str], dict] = {}
+    hits: dict[tuple[str, str], dict[str, Any]] = {}
     files = store_files(agent)
     if files:
         r = subprocess.run(
@@ -151,7 +151,7 @@ def cmd_search(a: argparse.Namespace) -> None:
     if not words:
         sys.exit("give at least one word")
     pattern = "|".join(re.escape(w) for w in words)
-    hits: dict[tuple[str, str], dict] = {}
+    hits: dict[tuple[str, str], dict[str, Any]] = {}
     files = store_files(a.agent)
     if files:
         r = subprocess.run(
@@ -235,7 +235,7 @@ def cmd_search(a: argparse.Namespace) -> None:
 
 def cmd_stats(a: argparse.Namespace) -> None:
     rows = discover(None, None, True)
-    per: dict[str, dict] = {}
+    per: dict[str, dict[str, Any]] = {}
     for r in rows:
         e = per.setdefault(r["agent"], {"n": 0, "bytes": 0, "old": None, "new": 0})
         e["n"] += 1

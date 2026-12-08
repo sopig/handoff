@@ -19,7 +19,7 @@ from ..model import (
 
 
 def read_claude(path: str) -> Optional[Session]:
-    entries: list[dict] = []
+    entries: list[dict[str, Any]] = []
     boundary: Optional[dict[str, Any]] = None
     for d in iter_jsonl(path):
         if d.get("type") == "system" and d.get("subtype") == "compact_boundary":

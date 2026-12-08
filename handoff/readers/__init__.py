@@ -34,7 +34,8 @@ FILE_ADAPTERS = tuple(name for name in AGENTS if ADAPTERS[name].GLOB)
 
 def read_session(agent: str, ref: str) -> Optional[Session]:
     """Read one session. `ref` is a transcript path for file stores, an id otherwise."""
-    return ADAPTERS[agent].read(ref)
+    session: Optional[Session] = ADAPTERS[agent].read(ref)
+    return session
 
 
 def resume_command(agent: str, session_id: str, path: Optional[str] = None) -> Optional[str]:
@@ -45,4 +46,5 @@ def resume_command(agent: str, session_id: str, path: Optional[str] = None) -> O
     ref = path if adapter.RESUME_REF == "path" else session_id
     if ref is None:
         return None
-    return adapter.RESUME_TEMPLATE.format(ref=ref)
+    command: str = adapter.RESUME_TEMPLATE.format(ref=ref)
+    return command
