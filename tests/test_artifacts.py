@@ -43,6 +43,22 @@ def session_data(path):
     }
 
 
+def transfer_args(**overrides):
+    base = {
+        "model": None,
+        "import_now": False,
+        "max_messages": 0,
+        "max_chars": 120000,
+        "with_tool_results": False,
+        "with_reasoning": False,
+        "compacted_at": None,
+        "no_redact": True,
+        "out": None,
+    }
+    base.update(overrides)
+    return argparse.Namespace(**base)
+
+
 def args(**overrides):
     base = {
         "out": None,
@@ -58,9 +74,10 @@ def args(**overrides):
 
 class ArtifactsTest(unittest.TestCase):
     def setUp(self):
-        quiet = contextlib.redirect_stdout(io.StringIO())
-        quiet.__enter__()
-        self.addCleanup(quiet.__exit__, None, None, None)
+        for redirect in (contextlib.redirect_stdout, contextlib.redirect_stderr):
+            quiet = redirect(io.StringIO())
+            quiet.__enter__()
+            self.addCleanup(quiet.__exit__, None, None, None)
         self.tmp = tempfile.TemporaryDirectory()
         self.addCleanup(self.tmp.cleanup)
         self.source = os.path.join(self.tmp.name, "abc123.jsonl")
@@ -132,6 +149,51 @@ class ArtifactsTest(unittest.TestCase):
         argv = execvp.call_args[0]
         self.assertEqual(argv[0], "claude")
         self.assertIn(self.source, argv[1])
+
+
+class TransferTest(ArtifactsTest):
+    def test_to_opencode_writes_import_json(self):
+        payload = {"info": {"id": "ses_1"}, "messages": [{}, {}]}
+        with mock.patch.object(artifacts, "to_opencode", lambda *_args, **_kwargs: payload):
+            path = artifacts.transfer(self.data, "opencode", transfer_args())
+        self.assertTrue(path.endswith(".json"))
+        with open(path, encoding="utf-8") as fh:
+            self.assertEqual(json.load(fh)["messages"], [{}, {}])
+
+    def test_to_claude_writes_a_native_transcript(self):
+        path = artifacts.transfer(self.data, "claude", transfer_args())
+        self.assertTrue(path.endswith(".jsonl"))
+        with open(path, encoding="utf-8") as fh:
+            first = json.loads(fh.readline())
+        self.assertEqual(first["type"], "user")
+
+    def test_to_codex_reports_the_resume_command(self):
+        out = io.StringIO()
+        with (
+            mock.patch.object(
+                artifacts,
+                "to_codex",
+                lambda *_args, **_kwargs: ("sid-1", "/tmp/r.jsonl", "/tmp/db"),
+            ),
+            contextlib.redirect_stdout(out),
+        ):
+            path = artifacts.transfer(self.data, "codex", transfer_args())
+        self.assertEqual(path, "/tmp/r.jsonl")
+        self.assertIn("codex resume sid-1", out.getvalue())
+
+    def test_to_markdown_target_writes_a_handoff(self):
+        path = artifacts.transfer(self.data, "magent", transfer_args())
+        self.assertTrue(path.endswith(".md"))
+        with open(path, encoding="utf-8") as fh:
+            self.assertIn("# Handoff from claude", fh.read())
+
+    def test_secrets_are_redacted_by_default(self):
+        self.data["messages"][0]["text"] = "key sk-proj-abcdefghijklmnopqrstuvwxyz123456"
+        path = artifacts.transfer(self.data, "magent", transfer_args(no_redact=False))
+        with open(path, encoding="utf-8") as fh:
+            body = fh.read()
+        self.assertNotIn("sk-proj", body)
+        self.assertIn("[redacted:", body)
 
 
 if __name__ == "__main__":

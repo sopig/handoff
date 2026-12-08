@@ -177,13 +177,19 @@ Deletion inside the TUI requires typing `y`, and archives first. Resume calls
 `test_writers.py`, `test_artifacts.py`, `test_cli.py`, `test_tui.py`. They cover
 the normalized shape, credential patterns, adapter ids and resume commands,
 discovery and id resolution, snippet extraction, Markdown budgeting, the record
-order each writer must emit, export/archive/delete on a temporary tree, and the
-CLI and TUI surfaces. 79 tests, no fixtures outside `tests/fixtures/`.
+order each writer must emit, export/archive/delete on a temporary tree,
+OpenCode's SQLite store, Gemini's JSON chats, and the CLI surface. 121 tests, no
+fixtures outside `tests/fixtures/`.
 
 Gates: `ruff check` and `ruff format --check` (E, F, W, I, B, UP, C4, SIM, RET,
-ARG, RUF), `mypy` with `check_untyped_defs`, and coverage with a 48% line floor
-(current: 50%). The floor ratchets up as tests land; lowering it needs a review
-comment, not an edit.
+ARG, RUF), `mypy` with `disallow_untyped_defs` and `check_untyped_defs`, and
+coverage with a 64% line floor (current: 66%). The floor ratchets up as tests
+land; lowering it needs a review comment, not an edit.
+
+The IR is typed: `model.Session`, `Message`, `Tool`, `Source`, `Failure` are
+`TypedDict`s, and `Row` describes a discovery listing. Readers return
+`Optional[Session]`; writers accept it. That is what lets mypy reject a writer
+that invents a field or a reader that forgets one.
 
 The interactive layer is smoke-tested separately by driving `handoff tui`
 through a pseudo-terminal: navigation, filter, search, viewer, archive, and the

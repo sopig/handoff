@@ -1,3 +1,4 @@
+import argparse
 import hashlib
 import json
 import os
@@ -7,8 +8,9 @@ import shutil
 import subprocess
 import sys
 import time
+from typing import Optional
 
-from .model import iso, trim
+from .model import Session, iso, trim
 from .paths import out_dir, write_private
 from .readers import resume_command
 from .redact import redact
@@ -18,7 +20,7 @@ from .writers.markdown import to_markdown
 from .writers.opencode import to_opencode
 
 
-def transfer(data, target, args):
+def transfer(data: Session, target: str, args: argparse.Namespace) -> str:
     src = data["source"]
     stats = {"hits": 0}
     messages = trim(data["messages"], args.compacted_at, args.max_messages, args.with_reasoning)
@@ -42,10 +44,10 @@ def transfer(data, target, args):
             r = subprocess.run(["opencode", "import", path], capture_output=True, text=True)
             out = (r.stdout + r.stderr).strip()
             print(out)
-            m = re.search(r"Imported session: (\S+)", out)
-            if r.returncode != 0 or not m:
+            imported = re.search(r"Imported session: (\S+)", out)
+            if r.returncode != 0 or not imported:
                 sys.exit("import failed")
-            print(f"\nnext:  opencode -s {m.group(1)}")
+            print(f"\nnext:  opencode -s {imported.group(1)}")
         else:
             print(f"\nnext:  opencode import {path}")
         return path
@@ -82,7 +84,7 @@ def transfer(data, target, args):
     return path
 
 
-def cmd_export(data, a):
+def cmd_export(data: Session, a: argparse.Namespace) -> str:
     src = data["source"]
     msgs = data["messages"]
     if a.redact:
@@ -125,7 +127,7 @@ def cmd_export(data, a):
     return path
 
 
-def cmd_archive(data, _args=None):
+def cmd_archive(data: Session, _args: Optional[argparse.Namespace] = None) -> str:
     src = data["source"]
     dest = os.path.join(out_dir(), "archive", src["agent"], src["id"])
     os.makedirs(dest, exist_ok=True)
@@ -166,7 +168,7 @@ def cmd_archive(data, _args=None):
     return dest
 
 
-def cmd_rm(data, a):
+def cmd_rm(data: Session, a: argparse.Namespace) -> None:
     src = data["source"]
     where = (
         os.path.dirname(src["path"])
@@ -192,7 +194,7 @@ def cmd_rm(data, a):
     print("deleted")
 
 
-def cmd_resume(data):
+def cmd_resume(data: Session) -> None:
     src = data["source"]
     cmd = resume_command(src["agent"], src["id"], src["path"])
     if not cmd:

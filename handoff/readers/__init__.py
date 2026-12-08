@@ -12,7 +12,12 @@ Each adapter module exposes:
     read(ref)        normalized session dict, or None
 """
 
+from typing import Any, Optional
+
+from ..model import Session
 from . import claude, codex, gemini, magent, opencode
+
+ADAPTERS: dict[str, Any]
 
 AGENTS = ("claude", "codex", "opencode", "gemini", "magent")
 
@@ -27,12 +32,12 @@ ADAPTERS = {
 FILE_ADAPTERS = tuple(name for name in AGENTS if ADAPTERS[name].GLOB)
 
 
-def read_session(agent, ref):
+def read_session(agent: str, ref: str) -> Optional[Session]:
     """Read one session. `ref` is a transcript path for file stores, an id otherwise."""
     return ADAPTERS[agent].read(ref)
 
 
-def resume_command(agent, session_id, path=None):
+def resume_command(agent: str, session_id: str, path: Optional[str] = None) -> Optional[str]:
     """The agent's own resume command for a session, or None."""
     adapter = ADAPTERS[agent]
     if not adapter.RESUME_TEMPLATE:

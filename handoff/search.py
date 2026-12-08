@@ -1,3 +1,4 @@
+import argparse
 import contextlib
 import json
 import os
@@ -6,6 +7,7 @@ import sqlite3
 import subprocess
 import sys
 import time
+from typing import Any, Optional
 
 from .model import clean, clip, text_of
 from .paths import opencode_db
@@ -36,7 +38,7 @@ NON_CONVERSATION = {
 }
 
 
-def collect_text(obj, depth=0):
+def collect_text(obj: Any, depth: int = 0) -> str:
     if depth > 5 or obj is None:
         return ""
     if isinstance(obj, str):
@@ -58,7 +60,7 @@ def collect_text(obj, depth=0):
     return ""
 
 
-def snippet_of(raw):
+def snippet_of(raw: str) -> Optional[str]:
     """Readable conversation text for a matched store line, or None for bookkeeping records."""
     raw = raw.strip()
     try:
@@ -86,7 +88,9 @@ def snippet_of(raw):
     return clip(" ".join(body.split()), 200)
 
 
-def find_hits(words, agent=None, per=2):
+def find_hits(
+    words: list[str], agent: Optional[str] = None, per: int = 2
+) -> dict[tuple[str, str], dict[str, Any]]:
     """{(agent, id): {"count": n, "lines": [...]}} across every store."""
     pattern = "|".join(re.escape(w) for w in words)
     hits: dict[tuple[str, str], dict] = {}
@@ -142,7 +146,7 @@ def find_hits(words, agent=None, per=2):
     return hits
 
 
-def cmd_search(a):
+def cmd_search(a: argparse.Namespace) -> None:
     words = [w for w in a.words if w]
     if not words:
         sys.exit("give at least one word")
@@ -209,7 +213,7 @@ def cmd_search(a):
                 "agent": k[0],
                 "id": k[1],
                 "hits": v["count"],
-                "title": (meta.get(k) or {}).get("title", ""),
+                "title": meta[k]["title"] if k in meta else "",
                 "snippets": v["lines"],
             }
             for k, v in order
@@ -217,20 +221,19 @@ def cmd_search(a):
         print(json.dumps(payload, ensure_ascii=False, indent=2))
         return
     for (agent, sid), rec in order:
-        row = meta.get((agent, sid), {})
+        found = meta.get((agent, sid))
         when = (
-            time.strftime("%m-%d %H:%M", time.localtime(row["updated"] / 1000))
-            if row.get("updated")
+            time.strftime("%m-%d %H:%M", time.localtime(found["updated"] / 1000))
+            if found and found["updated"]
             else "?"
         )
-        print(
-            f"\n{agent}:{sid[:34]}  {when}  {rec['count']} hits  {clip(row.get('title', ''), 70)}"
-        )
+        title = found["title"] if found else ""
+        print(f"\n{agent}:{sid[:34]}  {when}  {rec['count']} hits  {clip(title, 70)}")
         for snippet in rec["lines"]:
             print(f"    {snippet}")
 
 
-def cmd_stats(a):
+def cmd_stats(a: argparse.Namespace) -> None:
     rows = discover(None, None, True)
     per: dict[str, dict] = {}
     for r in rows:

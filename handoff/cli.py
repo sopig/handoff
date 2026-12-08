@@ -49,13 +49,13 @@ from .tui import tui_main
 from .writers.markdown import to_markdown
 
 
-def main():
+def main() -> None:
     ap = argparse.ArgumentParser(
         prog="handoff", description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
     )
     sub = ap.add_subparsers(dest="cmd", required=True)
 
-    def common(p):
+    def common(p: argparse.ArgumentParser) -> None:
         p.add_argument("--cwd", default=os.getcwd())
         p.add_argument(
             "--since-compact", action="store_true", help="start after the last compaction boundary"

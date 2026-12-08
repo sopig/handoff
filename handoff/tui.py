@@ -4,9 +4,10 @@ import curses
 import os
 import shlex
 import sys
+from typing import Any, Callable, Optional
 
 from .artifacts import cmd_archive, cmd_export, cmd_rm
-from .model import clip, fmt_when
+from .model import Row, Session, clip, fmt_when
 from .readers import resume_command
 from .search import find_hits
 from .stores import discover, load
@@ -14,12 +15,12 @@ from .writers.markdown import to_markdown
 
 
 class Tui:
-    def __init__(self, scr, rows):
+    def __init__(self, scr: Any, rows: list[Row]) -> None:
         self.scr = scr
         self.rows = rows
-        self.by_key = {(r["agent"], r["id"]): r for r in rows}
-        self.groups = [("<all>", "All sessions", rows)]
-        buckets: dict[str, list[dict]] = {}
+        self.by_key: dict[tuple[str, str], Row] = {(r["agent"], r["id"]): r for r in rows}
+        self.groups: list[tuple[str, str, list[Row]]] = [("<all>", "All sessions", rows)]
+        buckets: dict[str, list[Row]] = {}
         for r in rows:
             buckets.setdefault(r["cwd"] or "(unknown project)", []).append(r)
         for key, items in sorted(buckets.items(), key=lambda kv: -(kv[1][0]["updated"] or 0)):
@@ -28,17 +29,17 @@ class Tui:
         self.msg = ""
         self.filter = ""
         self.mode = "browse"
-        self.hits = None
-        self.lines = []
+        self.hits: Optional[dict[tuple[str, str], dict[str, Any]]] = None
+        self.lines: list[str] = []
+        self.view_name = ""
         self.loff = 0
-        self.widths = (36, 0)
 
-    def reload(self):
+    def reload(self) -> None:
         """Rebuild the index after a session was removed or added."""
         self.rows = discover(None, None, True)
         self.by_key = {(r["agent"], r["id"]): r for r in self.rows}
         self.groups = [("<all>", "All sessions", self.rows)]
-        buckets: dict[str, list[dict]] = {}
+        buckets: dict[str, list[Row]] = {}
         for row in self.rows:
             buckets.setdefault(row["cwd"] or "(unknown project)", []).append(row)
         for key, items in sorted(buckets.items(), key=lambda kv: -(kv[1][0]["updated"] or 0)):
@@ -46,7 +47,7 @@ class Tui:
         self.pi = self.si = self.poff = self.soff = 0
 
     # -- data
-    def sessions(self):
+    def sessions(self) -> list[Row]:
         items = self.groups[self.pi][2]
         if self.filter:
             words = [w.lower() for w in self.filter.split()]
@@ -59,7 +60,7 @@ class Tui:
             items.sort(key=lambda r: -hits[(r["agent"], r["id"])]["count"])
         return items
 
-    def current(self):
+    def current(self) -> Optional[Row]:
         items = self.sessions()
         if not items:
             return None
@@ -67,7 +68,7 @@ class Tui:
         return items[self.si]
 
     # -- drawing
-    def draw(self):
+    def draw(self) -> None:
         scr = self.scr
         scr.erase()
         h, w = scr.getmaxyx()
@@ -127,7 +128,7 @@ class Tui:
         self.put(h - 1, 0, self.footer().ljust(w - 1), curses.A_REVERSE)
         scr.refresh()
 
-    def draw_view(self, h, w):
+    def draw_view(self, h: int, w: int) -> None:
         body = self.lines
         if self.loff < 0:
             self.loff = 0
@@ -148,17 +149,17 @@ class Tui:
         )
         self.scr.refresh()
 
-    def footer(self):
+    def footer(self) -> str:
         if self.msg:
             return f" {self.msg}"
         return " j/k move  h/l pane  enter open  / filter  S search  r resume  a archive  e export  d delete  q quit"
 
-    def put(self, y, x, text, attr=0):
+    def put(self, y: int, x: int, text: str, attr: int = 0) -> None:
         with contextlib.suppress(curses.error):
             self.scr.addstr(y, x, text, attr)
 
     # -- input
-    def prompt(self, label):
+    def prompt(self, label: str) -> Optional[str]:
         h, w = self.scr.getmaxyx()
         buf = ""
         while True:
@@ -174,7 +175,7 @@ class Tui:
             elif 32 <= ch < 127:
                 buf += chr(ch)
 
-    def run(self):
+    def run(self) -> None:
         curses.curs_set(0)
         self.scr.keypad(True)
         while True:
@@ -221,7 +222,7 @@ class Tui:
             elif ch == ord("d"):
                 self.delete_current()
 
-    def handle_view(self, ch):
+    def handle_view(self, ch: int) -> bool:
         if ch in (ord("q"), 27):
             self.mode = "browse"
             return False
@@ -246,7 +247,7 @@ class Tui:
             self.export_current()
         return False
 
-    def open_view(self):
+    def open_view(self) -> None:
         r = self.current()
         if not r:
             return
@@ -272,12 +273,12 @@ class Tui:
         self.view_name = f"{r['agent']}:{r['id'][:12]}  {clip(r['title'], 40)}"
         self.mode = "view"
 
-    def resume_current(self):
+    def resume_current(self) -> None:
         r = self.current()
         if r:
             self.exit_to("resume")
 
-    def exit_to(self, action):
+    def exit_to(self, action: str) -> None:
         r = self.current()
         if not r:
             return
@@ -290,7 +291,7 @@ class Tui:
             argv = shlex.split(cmd)
             os.execvp(argv[0], argv)
 
-    def _with_session(self, fn):
+    def _with_session(self, fn: Callable[[Session, argparse.Namespace], Any]) -> None:
         r = self.current()
         if not r:
             return
@@ -315,13 +316,13 @@ class Tui:
         except SystemExit as exc:
             self.msg = str(exc)
 
-    def archive_current(self):
+    def archive_current(self) -> None:
         self._with_session(cmd_archive)
 
-    def export_current(self):
+    def export_current(self) -> None:
         self._with_session(cmd_export)
 
-    def delete_current(self):
+    def delete_current(self) -> None:
         r = self.current()
         if not r:
             return
@@ -332,7 +333,7 @@ class Tui:
         self.reload()
 
 
-def tui_main():
+def tui_main() -> None:
     rows = discover(None, None, True)
     if not rows:
         sys.exit("no sessions found")

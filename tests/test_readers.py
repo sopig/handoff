@@ -1,11 +1,19 @@
+import json
 import os
+import sqlite3
 import sys
+import tempfile
 import unittest
+from unittest import mock
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, ROOT)
 
-from handoff.readers import resume_command  # noqa: E402
+from handoff.readers import (  # noqa: E402
+    gemini,
+    opencode,
+    resume_command,
+)
 from handoff.readers.claude import peek as claude_peek  # noqa: E402
 from handoff.readers.claude import read_claude  # noqa: E402
 from handoff.readers.codex import codex_id, read_codex  # noqa: E402
@@ -106,6 +114,111 @@ class CodexReaderTest(unittest.TestCase):
         tool = self.data["messages"][-1]["tools"][0]
         self.assertEqual(tool["name"], "shell")
         self.assertIn("all tests passed", tool["output"])
+
+
+def build_opencode_db(path):
+    con = sqlite3.connect(path)
+    con.executescript(
+        """
+        create table session (id text primary key, directory text, title text, model text,
+                              time_updated integer, time_compacting integer, time_archived integer);
+        create table message (id text primary key, session_id text, time_created integer, data text);
+        create table part (id text primary key, message_id text, session_id text,
+                           time_created integer, data text);
+        """
+    )
+    con.execute(
+        "insert into session values (?,?,?,?,?,?,?)",
+        ("ses_1", "/tmp/app", "demo", '{"id": "m1"}', 500, None, None),
+    )
+    con.execute(
+        "insert into message values (?,?,?,?)",
+        ("msg_1", "ses_1", 1, json.dumps({"role": "user", "time": {"created": 1}})),
+    )
+    con.execute(
+        "insert into part values (?,?,?,?,?)",
+        ("prt_1", "msg_1", "ses_1", 1, json.dumps({"type": "text", "text": "hello"})),
+    )
+    con.execute(
+        "insert into message values (?,?,?,?)",
+        ("msg_2", "ses_1", 2, json.dumps({"role": "assistant", "time": {"created": 2}})),
+    )
+    con.execute(
+        "insert into part values (?,?,?,?,?)",
+        (
+            "prt_2",
+            "msg_2",
+            "ses_1",
+            2,
+            json.dumps(
+                {
+                    "type": "tool",
+                    "tool": "bash",
+                    "state": {"input": {"command": "ls"}, "status": "error", "error": "boom"},
+                }
+            ),
+        ),
+    )
+    con.commit()
+    con.close()
+
+
+class OpenCodeReaderTest(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        self.db = os.path.join(self.tmp.name, "opencode.db")
+        build_opencode_db(self.db)
+        patcher = mock.patch.object(opencode, "opencode_db", lambda: self.db)
+        patcher.start()
+        self.addCleanup(patcher.stop)
+
+    def test_reads_messages_parts_and_failures(self):
+        data = opencode.read("ses_1")
+        self.assertEqual(data["source"]["cwd"], "/tmp/app")
+        self.assertEqual(data["source"]["title"], "demo")
+        self.assertEqual([m["text"] for m in data["messages"]], ["hello", ""])
+        tool = data["messages"][1]["tools"][0]
+        self.assertEqual(tool["error"], "boom")
+        self.assertEqual(len(data["source"]["failures"]), 1)
+
+    def test_unknown_session_returns_none(self):
+        self.assertIsNone(opencode.read("ses_missing"))
+
+    def test_list_rows_returns_the_newest_sessions(self):
+        rows = opencode.list_rows()
+        self.assertEqual(len(rows), 1)
+        self.assertEqual(rows[0]["id"], "ses_1")
+        self.assertEqual(rows[0]["updated"], 500)
+
+    def test_list_rows_without_a_database(self):
+        patcher = mock.patch.object(
+            opencode, "opencode_db", lambda: os.path.join(self.tmp.name, "nope.db")
+        )
+        with patcher:
+            self.assertEqual(opencode.list_rows(), [])
+
+
+class GeminiReaderTest(unittest.TestCase):
+    def test_reads_turns_and_skips_info_records(self):
+        data = gemini.read(fixture("gemini_chat.json"))
+        self.assertEqual([m["role"] for m in data["messages"]], ["user", "assistant"])
+        self.assertEqual(data["messages"][0]["text"], "explain the build")
+        self.assertTrue(data["source"]["warnings"])
+
+    def test_peek_returns_the_first_user_line(self):
+        self.assertEqual(gemini.peek(fixture("gemini_chat.json")), ("", "explain the build"))
+
+    def test_reader_returns_none_without_turns(self):
+        path = os.path.join(self.tmp_dir(), "empty.json")
+        with open(path, "w", encoding="utf-8") as fh:
+            json.dump({"sessionId": "x", "messages": [{"type": "info", "content": "hi"}]}, fh)
+        self.assertIsNone(gemini.read(path))
+
+    def tmp_dir(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        return self.tmp.name
 
 
 if __name__ == "__main__":

@@ -2,17 +2,20 @@ import secrets
 import string
 import sys
 import time
+from typing import Any, Optional
 
-from ..model import clip
+from ..model import Message, Session, clip
 
 ALNUM = string.ascii_letters + string.digits
 
 
-def nid(prefix=""):
+def nid(prefix: str = "") -> str:
     return prefix + "".join(secrets.choice(ALNUM) for _ in range(26))
 
 
-def to_opencode(data, model, messages, with_results=False):
+def to_opencode(
+    data: Session, model: Optional[str], messages: list[Message], with_results: bool = False
+) -> dict[str, Any]:
     sid = nid("ses_")
     provider, _, model_id = (model or "anthropic/claude-sonnet-4-5").partition("/")
     cwd = data["source"]["cwd"] or "."

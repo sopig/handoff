@@ -5,13 +5,14 @@ import sys
 import time
 import uuid
 from datetime import datetime
+from typing import Any
 
-from ..model import first_user_text
+from ..model import Message, Session, first_user_text
 from ..paths import codex_home, codex_provider, codex_state_db, write_private
 from .markdown import render_block
 
 
-def codex_sandbox(cwd):
+def codex_sandbox(cwd: str) -> str:
     return json.dumps(
         {
             "type": "managed",
@@ -27,7 +28,7 @@ def codex_sandbox(cwd):
     )
 
 
-def codex_turns(messages, with_results=False):
+def codex_turns(messages: list[Message], with_results: bool = False) -> list[list[tuple[str, str]]]:
     turns = []
     for m in messages:
         body = render_block(m, with_results)
@@ -51,7 +52,13 @@ def codex_turns(messages, with_results=False):
     return [[(r, t) for r, t in turn] for turn in turns if turn]
 
 
-def build_codex_rollout(data, messages, sid, now, with_results=False):
+def build_codex_rollout(
+    data: Session,
+    messages: list[Message],
+    sid: str,
+    now: float,
+    with_results: bool = False,
+) -> list[dict[str, Any]]:
     """Rollout records for a native Codex session, in the order the projector expects."""
     cwd = data["source"]["cwd"] or os.getcwd()
     ms = int(now * 1000)
@@ -122,7 +129,7 @@ def build_codex_rollout(data, messages, sid, now, with_results=False):
                 if role == "user"
                 else [{"type": "Text", "text": text}]
             )
-            payload = {
+            payload: dict[str, Any] = {
                 "type": "item_completed",
                 "thread_id": sid,
                 "turn_id": tid,
@@ -148,7 +155,9 @@ def build_codex_rollout(data, messages, sid, now, with_results=False):
     return lines
 
 
-def to_codex(data, messages, with_results=False):
+def to_codex(
+    data: Session, messages: list[Message], with_results: bool = False
+) -> tuple[str, str, str]:
     """Native Codex session: a rollout jsonl plus its threads row."""
     db = codex_state_db()
     cwd = data["source"]["cwd"] or os.getcwd()

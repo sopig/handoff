@@ -1,6 +1,8 @@
 import os
+from typing import Optional
 
 from ..model import (
+    Session,
     clean,
     clip,
     first_user_text,
@@ -12,7 +14,7 @@ from ..model import (
 )
 
 
-def read_gemini(path):
+def read_gemini(path: str) -> Optional[Session]:
     d = load_json(path)
     out = session(
         "gemini",
@@ -43,11 +45,11 @@ RESUME_TEMPLATE = None
 RESUME_REF = "id"
 
 
-def session_id(path):
+def session_id(path: str) -> str:
     return os.path.basename(path)[:-5]
 
 
-def peek(path):
+def peek(path: str) -> tuple[Optional[str], str]:
     try:
         d = load_json(path)
         for m in d.get("messages") or []:

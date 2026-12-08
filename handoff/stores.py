@@ -3,12 +3,13 @@
 import glob
 import os
 import sys
+from typing import Optional
 
-from .model import same_cwd
+from .model import Row, Session, same_cwd
 from .readers import ADAPTERS, AGENTS, FILE_ADAPTERS
 
 
-def store_files(agent=None):
+def store_files(agent: Optional[str] = None) -> list[str]:
     """Every transcript file, optionally for one agent."""
     files = []
     for name in AGENTS:
@@ -20,7 +21,7 @@ def store_files(agent=None):
     return files
 
 
-def path_session(path):
+def path_session(path: str) -> tuple[str, str]:
     """(agent, id) for an absolute store path."""
     for name in FILE_ADAPTERS:
         marker = ADAPTERS[name].PATH_MARKER
@@ -29,7 +30,9 @@ def path_session(path):
     raise ValueError(f"not a known session store path: {path}")
 
 
-def discover(agent=None, cwd=None, everything=False):
+def discover(
+    agent: Optional[str] = None, cwd: Optional[str] = None, everything: bool = False
+) -> list[Row]:
     """Session rows, newest first. `everything` disables the working-directory filter."""
     rows = []
     for name in AGENTS:
@@ -60,7 +63,7 @@ def discover(agent=None, cwd=None, everything=False):
     return sorted(rows, key=lambda r: r["updated"] or 0, reverse=True)
 
 
-def load(spec, cwd):
+def load(spec: str, cwd: str) -> Session:
     """Resolve `agent[:ref]` to a normalized session."""
     agent, _, ref = spec.partition(":")
     if agent not in AGENTS:

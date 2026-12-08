@@ -1,8 +1,11 @@
 import json
 import os
 import re
+from typing import Optional
 
 from ..model import (
+    Session,
+    Tool,
     clean,
     clip,
     first_user_text,
@@ -15,7 +18,7 @@ from ..model import (
 )
 
 
-def read_codex(path):
+def read_codex(path: str) -> Optional[Session]:
     meta, messages, names, by_id = None, [], {}, {}
     for d in iter_jsonl(path):
         kind, pay = d.get("type"), d.get("payload") or {}
@@ -32,7 +35,7 @@ def read_codex(path):
         elif kind == "response_item" and pay.get("type") == "function_call" and messages:
             key = pay.get("call_id") or pay.get("id")
             names[key] = pay.get("name", "?")
-            tool = {
+            tool: Tool = {
                 "name": pay.get("name", "?"),
                 "input": pay.get("arguments", ""),
                 "output": "",
@@ -55,7 +58,7 @@ def read_codex(path):
         meta.get("id") or os.path.basename(path)[:-6],
         path,
         meta.get("cwd"),
-        model=meta.get("model_provider"),
+        model=meta.get("model_provider") or "",
     )
     out["messages"] = messages
     out["source"]["title"] = first_user_text(messages)
@@ -75,16 +78,16 @@ RESUME_REF = "id"
 PEEK_LIMIT = 1024 * 1024
 
 
-def session_id(path):
+def session_id(path: str) -> str:
     return codex_id(path)
 
 
-def codex_id(path):
+def codex_id(path: str) -> str:
     match = UUID_RE.search(path)
     return match.group(1) if match else os.path.basename(path)[:-6]
 
 
-def peek(path):
+def peek(path: str) -> tuple[Optional[str], str]:
     cwd = ""
     try:
         for d in head_lines(path, PEEK_LIMIT):

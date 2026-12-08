@@ -1,7 +1,7 @@
-from ..model import clip, iso
+from ..model import Message, Session, clip, iso
 
 
-def render_block(m, with_results=False):
+def render_block(m: Message, with_results: bool = False) -> str:
     body = m["text"]
     for t in m["tools"]:
         body += ("\n\n" if body else "") + f"[tool: {t['name']}] {clip(t['input'], 300)}"
@@ -13,7 +13,13 @@ def render_block(m, with_results=False):
     return body
 
 
-def to_markdown(data, messages, max_chars, redacted, with_results=False):
+def to_markdown(
+    data: Session,
+    messages: list[Message],
+    max_chars: int,
+    redacted: str,
+    with_results: bool = False,
+) -> str:
     src = data["source"]
     span = ""
     if src["created"] and src["updated"]:
@@ -49,7 +55,7 @@ def to_markdown(data, messages, max_chars, redacted, with_results=False):
             head.append(f"> - {redacted} secret-like value(s) redacted")
         head.append("")
 
-    kept: list[dict] = []
+    kept: list[Message] = []
     budget = max_chars if max_chars and max_chars > 0 else 10**18
     for m in reversed(messages):
         size = (
@@ -66,7 +72,7 @@ def to_markdown(data, messages, max_chars, redacted, with_results=False):
     if dropped:
         head += [f"> {dropped} earlier message(s) omitted for size.", ""]
 
-    blocks = []
+    blocks: list[str] = []
     for m in reversed(kept):
         who = "User" if m["role"] == "user" else "Assistant"
         stamp = f" ({iso(m['ts'])[11:16]})" if m["ts"] else ""

@@ -2,7 +2,7 @@ PY ?= python3
 UV ?= uv
 SKILLS ?= $(HOME)/.agents/skills
 
-.PHONY: test lint check install install-skill dev clean
+.PHONY: test lint check coverage install install-skill dev hooks clean
 
 RUN ?= $(UV) run --extra dev
 
@@ -20,6 +20,9 @@ coverage:
 	$(RUN) coverage report
 
 check: lint test coverage
+
+hooks:
+	$(UV) tool run pre-commit install
 
 install:
 	$(UV) tool install --force .

@@ -1,0 +1,10 @@
+{
+  "sessionId": "chat-1",
+  "startTime": "2026-04-01T10:00:00.000Z",
+  "lastUpdated": "2026-04-01T10:05:00.000Z",
+  "messages": [
+    {"type": "info", "content": "Gemini CLI update available", "timestamp": "2026-04-01T10:00:00.000Z"},
+    {"type": "user", "content": "explain the build", "timestamp": "2026-04-01T10:00:30.000Z"},
+    {"type": "gemini", "content": "It compiles.", "timestamp": "2026-04-01T10:01:00.000Z"}
+  ]
+}

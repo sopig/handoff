@@ -19,7 +19,7 @@ SECRETS = (
 )
 
 
-def redact(s, stats):
+def redact(s: str, stats: dict[str, int]) -> str:
     if not s:
         return s
     for pattern, repl in SECRETS:

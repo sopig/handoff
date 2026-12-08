@@ -44,15 +44,17 @@ $ uv tool install git+https://github.com/sopig/handoff   # or from a checkout: m
 Layout and responsibilities: [`docs/DESIGN.md`](docs/DESIGN.md). For development:
 
 ```console
-$ make check     # ruff + mypy + 79 tests + coverage floor
+$ make check     # ruff + mypy + tests + coverage floor
 $ make test      # tests only
-$ make coverage  # coverage report (fails under 48% on lines)
+$ make coverage  # coverage report (fails under 64% on lines)
+$ make hooks     # install the pre-commit hooks once per clone
 $ make dev       # run from the checkout instead of the installed copy
 $ python -m handoff
 ```
 
 CI runs the tests on 3.10, 3.12, 3.13 and 3.9, and a separate quality job for
-ruff (lint + format), mypy, and coverage.
+ruff (lint + format), mypy with `disallow_untyped_defs`, and coverage. The
+pre-commit config runs the same ruff and mypy hooks locally.
 
 ## Commands
 

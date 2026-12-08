@@ -1,12 +1,13 @@
 import json
 import os
 import sqlite3
+from typing import Optional
 
-from ..model import clip, iso, msg, session
+from ..model import Row, Session, Tool, clip, iso, msg, session
 from ..paths import opencode_db
 
 
-def read_opencode(session_id):
+def read_opencode(session_id: str) -> Optional[Session]:
     db = opencode_db()
     con = sqlite3.connect(f"file:{db}?mode=ro", uri=True)
     try:
@@ -29,7 +30,9 @@ def read_opencode(session_id):
             info = json.loads(data)
             if info.get("role") not in ("user", "assistant"):
                 continue
-            text, reasoning, tools = [], [], []
+            text: list[str] = []
+            reasoning: list[str] = []
+            tools: list[Tool] = []
             for (pdata,) in con.execute(
                 "select data from part where message_id=? order by time_created", (mid,)
             ):
@@ -41,7 +44,7 @@ def read_opencode(session_id):
                     reasoning.append(p.get("text", ""))
                 elif kind == "tool":
                     state = p.get("state") or {}
-                    tool = {
+                    tool: Tool = {
                         "name": p.get("tool", "?"),
                         "input": json.dumps(state.get("input", {}), ensure_ascii=False),
                         "output": str(state.get("output") or ""),
@@ -76,7 +79,7 @@ RESUME_REF = "id"
 LIST_LIMIT = 200
 
 
-def list_rows():
+def list_rows() -> list[Row]:
     """Newest sessions from the SQLite store."""
     if not os.path.exists(opencode_db()):
         return []

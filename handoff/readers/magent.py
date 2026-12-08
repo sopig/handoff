@@ -1,9 +1,20 @@
 import os
+from typing import Optional
 
-from ..model import clip, first_user_text, iter_jsonl, load_json, msg, session, text_of
+from ..model import (
+    Session,
+    Tool,
+    clip,
+    first_user_text,
+    iter_jsonl,
+    load_json,
+    msg,
+    session,
+    text_of,
+)
 
 
-def read_magent(hist):
+def read_magent(hist: str) -> Optional[Session]:
     d = os.path.dirname(hist)
     cwd, title = "", ""
     sp = os.path.join(d, "summary.json")
@@ -25,12 +36,12 @@ def read_magent(hist):
         elif kind == "assistant":
             content = e.get("content") or []
             text = text_of(content) if isinstance(content, list) else str(content)
-            tools = []
+            tools: list[Tool] = []
             for t in e.get("tool_calls") or []:
                 fn = t.get("function") or t
                 key = t.get("id") or t.get("call_id")
                 names[key] = fn.get("name", "?")
-                tool = {
+                tool: Tool = {
                     "name": fn.get("name", "?"),
                     "input": fn.get("arguments") or "",
                     "output": "",
@@ -66,11 +77,11 @@ RESUME_TEMPLATE = "magent --resume {ref}"
 RESUME_REF = "id"
 
 
-def session_id(path):
+def session_id(path: str) -> str:
     return os.path.basename(os.path.dirname(path))
 
 
-def peek(path):
+def peek(path: str) -> tuple[Optional[str], str]:
     """summary.json has the cwd; prompt_history.jsonl has the clean prompt."""
     folder = os.path.dirname(path)
     cwd, title = "", ""

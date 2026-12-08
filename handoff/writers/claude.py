@@ -4,10 +4,12 @@ import sys
 import time
 import uuid
 
-from ..model import clip, iso
+from ..model import Message, Session, clip, iso
 
 
-def to_claude_jsonl(data, messages, with_results=False):
+def to_claude_jsonl(
+    data: Session, messages: list[Message], with_results: bool = False
+) -> tuple[str, str]:
     """Native Claude Code transcript; `claude --resume <path>` loads it as-is."""
     sid = str(uuid.uuid4())
     cwd = data["source"]["cwd"] or os.getcwd()
