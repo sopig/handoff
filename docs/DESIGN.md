@@ -184,12 +184,13 @@ Deletion inside the TUI requires typing `y`, and archives first. Resume calls
 the normalized shape, credential patterns, adapter ids and resume commands,
 discovery and id resolution, snippet extraction, Markdown budgeting, the record
 order each writer must emit, export/archive/delete on a temporary tree,
-OpenCode's SQLite store, Gemini's JSON chats, and the CLI surface. 147 tests, no
+OpenCode's SQLite store, Gemini's JSON chats, the magent session directory
+(including its injected-rule records), and the CLI surface. 159 tests, no
 fixtures outside `tests/fixtures/`.
 
 Gates: `ruff check` and `ruff format --check` (E, F, W, I, B, UP, C4, SIM, RET,
 ARG, RUF), `mypy` with `disallow_untyped_defs`, `check_untyped_defs`,
-`warn_return_any` and `disallow_any_generics`, and coverage with a 70% line
+`warn_return_any` and `disallow_any_generics`, and coverage with a 72% line
 floor measured by the CI job (local runs on a newer interpreter report a little
 higher). `handoff/__main__.py` is omitted: it is a process entry point that only
 `python -m handoff` executes. The floor ratchets up as tests land; lowering it

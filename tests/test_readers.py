@@ -11,6 +11,7 @@ sys.path.insert(0, ROOT)
 
 from handoff.readers import (  # noqa: E402
     gemini,
+    magent,
     opencode,
     resume_command,
 )
@@ -219,6 +220,94 @@ class GeminiReaderTest(unittest.TestCase):
         self.tmp = tempfile.TemporaryDirectory()
         self.addCleanup(self.tmp.cleanup)
         return self.tmp.name
+
+
+MAGENT_ROOT = os.path.join(FIXTURES, "magent", "-Users-me-dev-app")
+MAGENT_HISTORY = os.path.join(
+    MAGENT_ROOT, "01a25500-7c2b-7902-931f-3f881e8cd528", "chat_history.jsonl"
+)
+
+
+class MagentReaderTest(unittest.TestCase):
+    def setUp(self):
+        self.data = magent.read(MAGENT_HISTORY)
+
+    def test_skips_system_synthetic_and_reasoning_records(self):
+        texts = [m["text"] for m in self.data["messages"]]
+        self.assertNotIn("<user_info>", " ".join(texts))
+        self.assertNotIn("You are an AI coding agent", " ".join(texts))
+        self.assertNotIn("thinking", " ".join(texts))
+
+    def test_keeps_user_and_assistant_turns_in_order(self):
+        self.assertEqual(
+            [m["role"] for m in self.data["messages"]],
+            ["user", "assistant", "assistant", "assistant", "user"],
+        )
+        self.assertEqual(self.data["messages"][0]["text"], "fix the flaky test")
+        self.assertEqual(self.data["messages"][3]["text"], "The failure is in the timeout test.")
+        self.assertEqual(self.data["messages"][4]["text"], "follow-up without blocks")
+
+    def test_tool_calls_carry_name_and_arguments(self):
+        tool = self.data["messages"][1]["tools"][0]
+        self.assertEqual(tool["name"], "run_terminal_command")
+        self.assertIn("pytest -q", tool["input"])
+
+    def test_failed_tool_result_is_captured(self):
+        self.assertEqual(len(self.data["source"]["failures"]), 1)
+        failure = self.data["source"]["failures"][0]
+        self.assertEqual(failure["name"], "run_terminal_command")
+        self.assertEqual(failure["error"], "1 failed, 4 passed")
+        self.assertEqual(self.data["messages"][1]["tools"][0]["error"], "1 failed, 4 passed")
+
+    def test_successful_tool_result_is_attached_as_output(self):
+        tool = self.data["messages"][2]["tools"][0]
+        self.assertEqual(tool["output"], "3 passed")
+        self.assertEqual(tool["error"], "")
+
+    def test_malformed_lines_are_skipped(self):
+        self.assertEqual(len(self.data["messages"]), 5)
+
+    def test_session_id_is_the_directory_name(self):
+        self.assertEqual(magent.session_id(MAGENT_HISTORY), "01a25500-7c2b-7902-931f-3f881e8cd528")
+
+    def test_peek_prefers_the_clean_prompt_over_the_summary(self):
+        self.assertEqual(magent.peek(MAGENT_HISTORY), ("/Users/me/dev/app", "fix the flaky test"))
+
+    def test_peek_falls_back_to_the_summary_title(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            folder = os.path.join(tmp, "abc")
+            os.makedirs(folder)
+            with open(os.path.join(folder, "summary.json"), "w", encoding="utf-8") as fh:
+                json.dump({"info": {"cwd": "/tmp/x"}, "session_summary": "from summary"}, fh)
+            history = os.path.join(folder, "chat_history.jsonl")
+            open(history, "w", encoding="utf-8").close()
+            self.assertEqual(magent.peek(history), ("/tmp/x", "from summary"))
+
+    def test_unreadable_summary_is_tolerated(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            folder = os.path.join(tmp, "abc")
+            os.makedirs(folder)
+            with open(os.path.join(folder, "summary.json"), "w", encoding="utf-8") as fh:
+                fh.write("{not json")
+            history = os.path.join(folder, "chat_history.jsonl")
+            with open(history, "w", encoding="utf-8") as fh:
+                fh.write('{"type": "user", "prompt_index": 0, "content": "hi"}\n')
+            data = magent.read(history)
+            self.assertEqual(data["source"]["cwd"], ".")
+            self.assertEqual(data["messages"][0]["text"], "hi")
+
+    def test_peek_without_summary_or_prompt_history(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            history = os.path.join(tmp, "chat_history.jsonl")
+            open(history, "w", encoding="utf-8").close()
+            self.assertEqual(magent.peek(history), ("", ""))
+
+    def test_reader_returns_none_without_user_or_assistant_turns(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            history = os.path.join(tmp, "chat_history.jsonl")
+            with open(history, "w", encoding="utf-8") as fh:
+                fh.write('{"type": "system", "content": "only a prompt"}\n')
+            self.assertIsNone(magent.read(history))
 
 
 if __name__ == "__main__":

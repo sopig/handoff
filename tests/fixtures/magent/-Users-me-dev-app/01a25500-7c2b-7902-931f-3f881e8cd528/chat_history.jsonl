@@ -1,0 +1,11 @@
+{"type":"system","content":"You are an AI coding agent.","model_id":"glm-5.3"}
+{"type":"user","synthetic_reason":"prompt_injection","content":[{"type":"text","text":"<user_info>\nOS Version: macos\n</user_info>"}]}
+{"type":"user","prompt_index":0,"content":[{"type":"text","text":"fix the flaky test"}]}
+{"type":"reasoning","id":"rs_1","summary":[{"type":"summary_text","text":"thinking"}],"encrypted_content":"gAAA"}
+{"type":"assistant","model_id":"glm-5.3","content":[],"tool_calls":[{"id":"call_1","type":"function","function":{"name":"run_terminal_command","arguments":"{\"command\":\"pytest -q\"}"}}]}
+{"type":"tool_result","tool_call_id":"call_1","is_error":true,"content":"1 failed, 4 passed"}
+{"type":"assistant","model_id":"glm-5.3","content":[],"tool_calls":[{"id":"call_2","function":{"name":"run_terminal_command","arguments":"{\"command\":\"pytest -q -k slow\"}"}}]}
+{"type":"tool_result","tool_call_id":"call_2","is_error":false,"content":"3 passed"}
+{"type":"assistant","model_id":"glm-5.3","content":[{"type":"text","text":"The failure is in the timeout test."}]}
+not-json-at-all
+{"type":"user","prompt_index":1,"content":"follow-up without blocks"}
